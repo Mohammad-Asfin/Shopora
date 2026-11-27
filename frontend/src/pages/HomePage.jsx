@@ -7,6 +7,7 @@ import {
   Flame,
 } from 'lucide-react';
 import ProductCard from '../components/product/ProductCard';
+import Footer from '../components/layout/Footer';
 import { getDealProducts, getMainCategories } from '../services/mockDataService';
 import { mockProducts } from '../data/products';
 
@@ -359,43 +360,7 @@ export default function HomePage() {
         </section>
 
         {/* ── G. Footer ──────────────────────────────────────────────────── */}
-        <footer className="border-t border-gray-200 pt-6 pb-4" aria-label="Site footer">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            {/* Brand */}
-            <div className="flex items-center gap-2.5">
-              <img src="/images/brand/shopora-mark.svg" alt="Shopora" className="w-8 h-8" />
-              <div>
-                <div className="text-sm font-bold text-gray-900">Shopora</div>
-                <div className="text-[10px] text-gray-400">Shop Smart. Live Better.</div>
-              </div>
-            </div>
-
-            {/* Quick links */}
-            <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-1">
-              {[
-                { label: 'Electronics', href: '/products?category=electronics' },
-                { label: 'Fashion', href: '/products?category=fashion' },
-                { label: "Today's Deals", href: '/products?deals=true' },
-                { label: 'Contact Us', href: '/contact' },
-                { label: 'Terms & Conditions', href: '/terms' },
-                { label: 'Privacy Policy', href: '/privacy' },
-              ].map(({ label, href }) => (
-                <Link
-                  key={href}
-                  to={href}
-                  className="text-xs text-gray-500 hover:text-indigo-600 transition"
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
-
-            {/* Copyright */}
-            <div className="text-[10px] text-gray-400 sm:text-right whitespace-nowrap">
-              &copy; {new Date().getFullYear()} Shopora. All rights reserved.
-            </div>
-          </div>
-        </footer>
+        <Footer />
 
       </div>
     </main>

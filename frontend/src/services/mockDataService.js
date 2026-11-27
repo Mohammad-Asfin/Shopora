@@ -33,14 +33,18 @@ export function getProducts(options = {}) {
     inStockOnly,
     featuredOnly,
     dealsOnly,
-    sortBy = 'featured', // 'featured' | 'price-low' | 'price-high' | 'rating' | 'newest'
+    minDiscount,
+    sortBy = 'featured', // 'featured' | 'price-low' | 'price-high' | 'rating' | 'discount'
   } = options;
 
   let results = [...mockProducts];
 
   if (category) {
+    const cat = category.toLowerCase();
     results = results.filter(
-      (p) => p.category.toLowerCase() === category.toLowerCase()
+      (p) =>
+        p.category.toLowerCase() === cat ||
+        p.subcategory.toLowerCase() === cat
     );
   }
 
@@ -91,6 +95,10 @@ export function getProducts(options = {}) {
 
   if (dealsOnly) {
     results = results.filter((p) => p.deal);
+  }
+
+  if (typeof minDiscount === 'number') {
+    results = results.filter((p) => p.discountPercent >= minDiscount);
   }
 
   // Sorting
