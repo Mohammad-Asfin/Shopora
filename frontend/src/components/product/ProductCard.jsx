@@ -85,12 +85,12 @@ export default function ProductCard({ product }) {
   }
 
   return (
-    <article className="group relative bg-white rounded-xl border border-gray-200 hover:border-indigo-200 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
+    <article className="group relative bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
 
       {/* Image area */}
       <Link
         to={`/products/${slug}`}
-        className="block relative overflow-hidden bg-gray-50"
+        className="block relative overflow-hidden bg-gray-50 dark:bg-slate-800"
         tabIndex={-1}
         aria-hidden="true"
       >
@@ -134,7 +134,7 @@ export default function ProductCard({ product }) {
         {/* Product name */}
         <Link
           to={`/products/${slug}`}
-          className="text-[13px] font-semibold text-gray-800 hover:text-indigo-600 transition line-clamp-2 leading-snug"
+          className="text-[13px] font-semibold text-gray-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition line-clamp-2 leading-snug"
         >
           {name}
         </Link>
@@ -144,7 +144,7 @@ export default function ProductCard({ product }) {
 
         {/* Price row */}
         <div className="flex items-baseline gap-1.5 mt-auto">
-          <span className="text-base font-bold text-gray-900">{formatINR(price)}</span>
+          <span className="text-base font-bold text-gray-900 dark:text-white">{formatINR(price)}</span>
           {originalPrice > price && (
             <span className="text-[11px] text-gray-400 line-through">{formatINR(originalPrice)}</span>
           )}

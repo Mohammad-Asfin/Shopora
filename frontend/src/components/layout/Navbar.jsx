@@ -121,7 +121,7 @@ export default function Navbar() {
   return (
     <>
       {/* ── Top header bar ─────────────────────────────────────────────────── */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
+      <header className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 sticky top-0 z-40 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center h-14 gap-3">
 
@@ -138,7 +138,7 @@ export default function Navbar() {
                 className="w-8 h-8"
               />
               <span className="hidden sm:flex flex-col leading-none">
-                <span className="text-[17px] font-bold text-gray-900 tracking-tight">
+                <span className="text-[17px] font-bold text-gray-900 dark:text-white tracking-tight">
                   Shopora
                 </span>
                 <span className="text-[9px] text-indigo-500 font-medium tracking-wide">
@@ -260,13 +260,13 @@ export default function Navbar() {
         </div>
 
         {/* ── Category nav row (desktop) ─────────────────────────────────── */}
-        <nav aria-label="Product categories" className="hidden md:block border-t border-gray-100 bg-white">
+        <nav aria-label="Product categories" className="hidden md:block border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-0 overflow-x-auto scrollbar-hide">
             {NAV_CATEGORIES.map((item) => (
               <Link
                 key={item.href}
                 to={item.href}
-                className="shrink-0 px-3 py-2 text-xs font-medium text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 transition rounded whitespace-nowrap"
+                className="shrink-0 px-3 py-2 text-xs font-medium text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition rounded whitespace-nowrap"
               >
                 {item.label}
               </Link>
@@ -294,10 +294,10 @@ export default function Navbar() {
           {/* Drawer panel */}
           <div
             ref={drawerRef}
-            className="relative w-72 max-w-[85vw] bg-white h-full flex flex-col shadow-xl overflow-y-auto"
+            className="relative w-72 max-w-[85vw] bg-white dark:bg-slate-900 h-full flex flex-col shadow-xl overflow-y-auto"
           >
             {/* Drawer header */}
-            <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
+            <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100 dark:border-slate-800">
               <Link
                 to="/"
                 onClick={closeDrawer}
@@ -306,14 +306,14 @@ export default function Navbar() {
               >
                 <img src="/images/brand/shopora-mark.svg" alt="" aria-hidden="true" className="w-8 h-8" />
                 <span>
-                  <span className="text-[15px] font-bold text-gray-900 block leading-none">Shopora</span>
+                  <span className="text-[15px] font-bold text-gray-900 dark:text-white block leading-none">Shopora</span>
                   <span className="text-[9px] text-indigo-500 font-medium">Shop Smart. Live Better.</span>
                 </span>
               </Link>
               <button
                 onClick={closeDrawer}
                 aria-label="Close navigation menu"
-                className="w-9 h-9 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 transition"
+                className="w-9 h-9 flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-600 dark:text-slate-300 transition"
               >
                 <X size={20} />
               </button>
@@ -331,7 +331,7 @@ export default function Navbar() {
                     key={item.href + item.label}
                     to={item.href}
                     onClick={closeDrawer}
-                    className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                    className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
                   >
                     <Icon size={16} className="text-gray-400 shrink-0" />
                     {item.label}
@@ -351,7 +351,7 @@ export default function Navbar() {
                       key={item.href + item.label}
                       to={item.href}
                       onClick={closeDrawer}
-                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
                     >
                       <Icon size={16} className="text-gray-400 shrink-0" />
                       {item.label}
@@ -387,7 +387,7 @@ export default function Navbar() {
                 {/* Dark Mode toggle */}
                 <button
                   onClick={toggleDarkMode}
-                  className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                  className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
                 >
                   {darkMode ? (
                     <Sun size={16} className="text-yellow-500 shrink-0" />

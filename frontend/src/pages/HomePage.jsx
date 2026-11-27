@@ -92,8 +92,7 @@ function HeroCarousel() {
   return (
     <section
       aria-label="Featured promotions carousel"
-      className="relative w-full overflow-hidden rounded-2xl"
-      style={{ aspectRatio: '1440/420' }}
+      className="relative w-full overflow-hidden rounded-2xl min-h-[230px] sm:min-h-[280px] md:aspect-[1440/420]"
     >
       {/* Background with gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-indigo-700 via-indigo-600 to-blue-500">
@@ -115,22 +114,22 @@ function HeroCarousel() {
       {HERO_SLIDES.map((slide, i) => (
         <div
           key={i}
-          className={`absolute inset-0 flex flex-col justify-center px-8 sm:px-14 transition-opacity duration-500 ${
+          className={`absolute inset-0 flex flex-col justify-center px-12 sm:px-16 py-6 transition-opacity duration-500 ${
             i === idx ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
           }`}
           aria-hidden={i !== idx}
         >
           <div className="max-w-lg">
-            <h1 className="text-white text-2xl sm:text-4xl lg:text-5xl font-extrabold leading-tight mb-3 whitespace-pre-line drop-shadow-lg">
+            <h1 className="text-white text-xl sm:text-4xl lg:text-5xl font-extrabold leading-tight mb-2 sm:mb-3 whitespace-pre-line drop-shadow-lg">
               {slide.headline}
             </h1>
-            <p className="text-white/90 text-sm sm:text-base mb-6 drop-shadow leading-snug max-w-md">
+            <p className="text-white/90 text-xs sm:text-base mb-4 sm:mb-6 drop-shadow leading-snug max-w-md">
               {slide.sub}
             </p>
             <Link
               to={slide.href}
               tabIndex={i === idx ? 0 : -1}
-              className="inline-flex items-center gap-2 bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold px-6 py-3 rounded-lg transition active:scale-95 shadow-lg"
+              className="inline-flex items-center gap-2 bg-white text-indigo-700 hover:bg-indigo-50 text-xs sm:text-sm font-semibold px-4 py-2 sm:px-6 sm:py-3 rounded-lg transition active:scale-95 shadow-lg"
             >
               {slide.cta}
               <ArrowRight size={15} />
@@ -239,7 +238,7 @@ export default function HomePage() {
   );
 
   return (
-    <main id="main-content" className="bg-gray-50 min-h-screen">
+    <main id="main-content" className="bg-gray-50 dark:bg-slate-950 min-h-screen transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-8">
 
         {/* ── A. Hero Banner ──────────────────────────────────────────────── */}
@@ -250,12 +249,12 @@ export default function HomePage() {
           {TRUST_ITEMS.map(({ icon, title, subtitle }) => (
             <div
               key={title}
-              className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-3 py-3"
+              className="flex items-center gap-3 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-3 py-3"
             >
               <img src={icon} alt="" aria-hidden="true" className="w-9 h-9 shrink-0" />
               <div>
-                <div className="text-xs font-semibold text-gray-800 leading-snug">{title}</div>
-                <div className="text-[10px] text-gray-500">{subtitle}</div>
+                <div className="text-xs font-semibold text-gray-800 dark:text-slate-100 leading-snug">{title}</div>
+                <div className="text-[10px] text-gray-500 dark:text-slate-400">{subtitle}</div>
               </div>
             </div>
           ))}
@@ -264,7 +263,7 @@ export default function HomePage() {
         {/* ── C. Shop by Category ────────────────────────────────────────── */}
         <section aria-labelledby="section-categories">
           <SectionHeader viewAllHref="/products" viewAllLabel="View All">
-            <h2 id="section-categories" className="text-base font-bold text-gray-900">
+            <h2 id="section-categories" className="text-base font-bold text-gray-900 dark:text-slate-100">
               Shop by Category
             </h2>
           </SectionHeader>
@@ -277,7 +276,7 @@ export default function HomePage() {
                 className="flex flex-col items-center gap-1.5 group"
                 aria-label={cat.name}
               >
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center group-hover:bg-indigo-100 group-hover:border-indigo-200 transition overflow-hidden p-2">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 flex items-center justify-center group-hover:bg-indigo-100 dark:group-hover:bg-slate-700 group-hover:border-indigo-200 transition overflow-hidden p-2">
                   <img
                     src={cat.image}
                     alt=""
@@ -288,7 +287,7 @@ export default function HomePage() {
                     }}
                   />
                 </div>
-                <span className="text-[11px] font-medium text-gray-700 group-hover:text-indigo-600 text-center leading-tight transition">
+                <span className="text-[11px] font-medium text-gray-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 text-center leading-tight transition">
                   {cat.name}
                 </span>
               </Link>
@@ -299,14 +298,14 @@ export default function HomePage() {
         {/* ── D + E. Today's Deals ───────────────────────────────────────── */}
         <section aria-labelledby="section-deals">
           {/* Deal header bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl px-4 py-3 mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-3 mb-4">
             <div className="flex items-center gap-2">
               <Flame size={20} className="text-red-500 shrink-0" />
               <div>
-                <h2 id="section-deals" className="text-base font-bold text-gray-900 leading-none">
+                <h2 id="section-deals" className="text-base font-bold text-gray-900 dark:text-slate-100 leading-none">
                   Today's Deals
                 </h2>
-                <p className="text-[11px] text-gray-500 mt-0.5">Limited time offers. Don't miss out!</p>
+                <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">Limited time offers. Don't miss out!</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -339,10 +338,10 @@ export default function HomePage() {
         {/* ── F. Featured Products ───────────────────────────────────────── */}
         <section aria-labelledby="section-featured">
           <SectionHeader viewAllHref="/products?featured=true" viewAllLabel="View All Products">
-            <h2 id="section-featured" className="text-base font-bold text-gray-900">
+            <h2 id="section-featured" className="text-base font-bold text-gray-900 dark:text-slate-100">
               Featured Products
             </h2>
-            <p className="text-[11px] text-gray-500 mt-0.5">Handpicked selections for you</p>
+            <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">Handpicked selections for you</p>
           </SectionHeader>
 
           {featuredProducts.length === 0 ? (
