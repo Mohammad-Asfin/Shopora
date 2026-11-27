@@ -28,9 +28,20 @@ export default function ProductListingPage() {
     const raw = searchParams.get('brand');
     return raw ? raw.split(',').filter(Boolean) : [];
   }, [searchParams]);
-  const selectedMaxPrice = searchParams.get('maxPrice')
-    ? Number(searchParams.get('maxPrice'))
-    : MAX_PRICE_LIMIT;
+  const selectedMinPrice = useMemo(() => {
+    const raw = searchParams.get('minPrice');
+    if (!raw) return 0;
+    const n = Number(raw);
+    return isNaN(n) ? 0 : Math.max(0, Math.min(n, MAX_PRICE_LIMIT));
+  }, [searchParams]);
+
+  const selectedMaxPrice = useMemo(() => {
+    const raw = searchParams.get('maxPrice');
+    if (!raw) return MAX_PRICE_LIMIT;
+    const n = Number(raw);
+    const clamped = isNaN(n) ? MAX_PRICE_LIMIT : Math.max(0, Math.min(n, MAX_PRICE_LIMIT));
+    return Math.max(clamped, selectedMinPrice);
+  }, [searchParams, selectedMinPrice]);
   const selectedRating = searchParams.get('rating')
     ? Number(searchParams.get('rating'))
     : null;
@@ -110,6 +121,7 @@ export default function ProductListingPage() {
       category: selectedCategory || undefined,
       brand: selectedBrands.length > 0 ? selectedBrands : undefined,
       search: searchQuery || undefined,
+      minPrice: selectedMinPrice > 0 ? selectedMinPrice : undefined,
       maxPrice: selectedMaxPrice < MAX_PRICE_LIMIT ? selectedMaxPrice : undefined,
       minRating: selectedRating ?? undefined,
       inStockOnly: inStockOnly || undefined,
@@ -122,6 +134,7 @@ export default function ProductListingPage() {
     selectedCategory,
     selectedBrands,
     searchQuery,
+    selectedMinPrice,
     selectedMaxPrice,
     selectedRating,
     inStockOnly,
@@ -143,7 +156,7 @@ export default function ProductListingPage() {
   const activeFilterCount =
     (selectedCategory ? 1 : 0) +
     selectedBrands.length +
-    (selectedMaxPrice < MAX_PRICE_LIMIT ? 1 : 0) +
+    (selectedMinPrice > 0 || selectedMaxPrice < MAX_PRICE_LIMIT ? 1 : 0) +
     (selectedRating ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
     (dealsOnly ? 1 : 0) +
@@ -168,9 +181,11 @@ export default function ProductListingPage() {
       else p.delete('brand');
     });
 
-  const handleMaxPriceChange = (val) =>
+  const handlePriceRangeChange = (minVal, maxVal) =>
     updateParams((p) => {
-      if (val < MAX_PRICE_LIMIT) p.set('maxPrice', String(val));
+      if (minVal > 0) p.set('minPrice', String(minVal));
+      else p.delete('minPrice');
+      if (maxVal < MAX_PRICE_LIMIT) p.set('maxPrice', String(maxVal));
       else p.delete('maxPrice');
     });
 
@@ -275,6 +290,7 @@ export default function ProductListingPage() {
             selectedCategory={selectedCategory}
             selectedBrands={selectedBrands}
             maxPriceLimit={MAX_PRICE_LIMIT}
+            selectedMinPrice={selectedMinPrice}
             selectedMaxPrice={selectedMaxPrice}
             selectedRating={selectedRating}
             inStockOnly={inStockOnly}
@@ -283,7 +299,7 @@ export default function ProductListingPage() {
             counts={counts}
             onCategoryChange={handleCategoryChange}
             onBrandToggle={handleBrandToggle}
-            onMaxPriceChange={handleMaxPriceChange}
+            onPriceRangeChange={handlePriceRangeChange}
             onRatingChange={handleRatingChange}
             onInStockChange={handleInStockChange}
             onDiscountChange={handleDiscountChange}

@@ -66,6 +66,7 @@ export default function ProductCard({ product }) {
     originalPrice,
     rating,
     reviewCount,
+    stock,
   } = product;
 
   const inWishlist = isInWishlist(id);
@@ -141,6 +142,21 @@ export default function ProductCard({ product }) {
 
         {/* Star rating */}
         <StarRating rating={rating} count={reviewCount} />
+
+        {/* Stock status */}
+        {typeof stock === 'number' && (
+          <div className="flex items-center gap-1 text-[10px] font-medium">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                stock > 0 ? 'bg-green-500' : 'bg-red-500'
+              }`}
+              aria-hidden="true"
+            />
+            <span className={stock > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'}>
+              {stock > 0 ? 'In Stock' : 'Out of Stock'}
+            </span>
+          </div>
+        )}
 
         {/* Price row */}
         <div className="flex items-baseline gap-1.5 mt-auto">
