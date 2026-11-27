@@ -7,12 +7,26 @@ import {
   User,
   Menu,
   X,
-  ChevronDown,
+  Home,
+  Grid3X3,
+  Flame,
+  Sparkles,
+  Monitor,
+  Shirt,
+  Sofa,
+  Sparkle,
+  Dumbbell,
+  BookOpen,
+  ShoppingCart,
+  ClipboardList,
+  MapPin,
+  UserCircle,
+  Moon,
+  Sun,
+  LogOut,
+  LayoutDashboard,
 } from 'lucide-react';
-
-// ─── Mock cart/wishlist counts (will be wired to context in later steps) ─────
-const MOCK_CART_COUNT = 2;
-const MOCK_WISHLIST_COUNT = 3;
+import { useStore } from '../../context/StoreContext.jsx';
 
 // ─── Category nav items ───────────────────────────────────────────────────────
 const NAV_CATEGORIES = [
@@ -28,26 +42,32 @@ const NAV_CATEGORIES = [
   { label: 'Books', href: '/products?category=books' },
 ];
 
-// ─── Mobile drawer nav destinations ──────────────────────────────────────────
-const DRAWER_NAV = [
-  { label: 'Home', href: '/' },
-  { label: 'All Categories', href: '/products' },
-  { label: "Today's Deals", href: '/products?deals=true' },
-  { label: 'New Arrivals', href: '/products?sort=newest' },
-  { label: 'Electronics', href: '/products?category=electronics' },
-  { label: 'Fashion', href: '/products?category=fashion' },
-  { label: 'Home & Living', href: '/products?category=home-living' },
-  { label: 'Beauty', href: '/products?category=beauty' },
-  { label: 'Sports', href: '/products?category=sports' },
-  { label: 'Books', href: '/products?category=books' },
-  { label: 'Wishlist', href: '/wishlist' },
-  { label: 'My Cart', href: '/cart' },
-  { label: 'My Account', href: '/login' },
+// ─── Mobile drawer nav – browsing links ──────────────────────────────────────
+const DRAWER_BROWSE = [
+  { label: 'Home', href: '/', icon: Home },
+  { label: 'All Categories', href: '/products', icon: Grid3X3 },
+  { label: "Today's Deals", href: '/products?deals=true', icon: Flame },
+  { label: 'New Arrivals', href: '/products?sort=newest', icon: Sparkles },
+  { label: 'Electronics', href: '/products?category=electronics', icon: Monitor },
+  { label: 'Fashion', href: '/products?category=fashion', icon: Shirt },
+  { label: 'Home & Living', href: '/products?category=home-living', icon: Sofa },
+  { label: 'Beauty', href: '/products?category=beauty', icon: Sparkle },
+  { label: 'Sports', href: '/products?category=sports', icon: Dumbbell },
+  { label: 'Books', href: '/products?category=books', icon: BookOpen },
+];
+
+const DRAWER_ACCOUNT = [
+  { label: 'Wishlist', href: '/wishlist', icon: Heart },
+  { label: 'My Cart', href: '/cart', icon: ShoppingCart },
+  { label: 'My Orders', href: '/orders', icon: ClipboardList },
+  { label: 'Addresses', href: '/account', icon: MapPin },
+  { label: 'My Account', href: '/account', icon: UserCircle },
 ];
 
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { cartCount, wishlistCount, darkMode, toggleDarkMode, currentUser, logout } = useStore();
 
   const [query, setQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -159,14 +179,14 @@ export default function Navbar() {
               {/* Wishlist – desktop only */}
               <Link
                 to="/wishlist"
-                aria-label={`Wishlist (${MOCK_WISHLIST_COUNT} items)`}
+                aria-label={`Wishlist (${wishlistCount} items)`}
                 className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 transition text-gray-600 hover:text-indigo-600 relative"
               >
                 <div className="relative">
                   <Heart size={18} />
-                  {MOCK_WISHLIST_COUNT > 0 && (
+                  {wishlistCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 w-4 h-4 text-[9px] font-bold bg-indigo-600 text-white rounded-full flex items-center justify-center leading-none">
-                      {MOCK_WISHLIST_COUNT > 9 ? '9+' : MOCK_WISHLIST_COUNT}
+                      {wishlistCount > 9 ? '9+' : wishlistCount}
                     </span>
                   )}
                 </div>
@@ -176,14 +196,14 @@ export default function Navbar() {
               {/* Cart */}
               <Link
                 to="/cart"
-                aria-label={`Cart (${MOCK_CART_COUNT} items)`}
+                aria-label={`Cart (${cartCount} items)`}
                 className="flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 transition text-gray-600 hover:text-indigo-600 relative"
               >
                 <div className="relative">
                   <ShoppingBag size={18} />
-                  {MOCK_CART_COUNT > 0 && (
+                  {cartCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 w-4 h-4 text-[9px] font-bold bg-red-500 text-white rounded-full flex items-center justify-center leading-none">
-                      {MOCK_CART_COUNT > 9 ? '9+' : MOCK_CART_COUNT}
+                      {cartCount > 9 ? '9+' : cartCount}
                     </span>
                   )}
                 </div>
@@ -299,23 +319,114 @@ export default function Navbar() {
               </button>
             </div>
 
-            {/* Drawer links */}
+            {/* Browse links */}
             <nav aria-label="Mobile navigation" className="flex-1 py-2">
-              {DRAWER_NAV.map((item) => (
+              <div className="px-4 py-2">
+                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Browse</span>
+              </div>
+              {DRAWER_BROWSE.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href + item.label}
+                    to={item.href}
+                    onClick={closeDrawer}
+                    className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                  >
+                    <Icon size={16} className="text-gray-400 shrink-0" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+
+              {/* Account & Utilities */}
+              <div className="mt-2 border-t border-gray-100 pt-2">
+                <div className="px-4 py-2">
+                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Account</span>
+                </div>
+                {DRAWER_ACCOUNT.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href + item.label}
+                      to={item.href}
+                      onClick={closeDrawer}
+                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                    >
+                      <Icon size={16} className="text-gray-400 shrink-0" />
+                      {item.label}
+                      {item.label === 'Wishlist' && wishlistCount > 0 && (
+                        <span className="ml-auto text-[10px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">{wishlistCount}</span>
+                      )}
+                      {item.label === 'My Cart' && cartCount > 0 && (
+                        <span className="ml-auto text-[10px] font-bold bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full">{cartCount}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Admin Dashboard (only if admin) */}
+              {currentUser?.role === 'admin' && (
                 <Link
-                  key={item.href}
-                  to={item.href}
+                  to="/admin"
                   onClick={closeDrawer}
-                  className="flex items-center px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition border-b border-gray-50"
+                  className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 transition"
                 >
-                  {item.label}
+                  <LayoutDashboard size={16} className="text-indigo-400 shrink-0" />
+                  Admin Dashboard
                 </Link>
-              ))}
+              )}
+
+              {/* Utilities section */}
+              <div className="mt-2 border-t border-gray-100 pt-2">
+                <div className="px-4 py-2">
+                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Settings</span>
+                </div>
+
+                {/* Dark Mode toggle */}
+                <button
+                  onClick={toggleDarkMode}
+                  className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-gray-700 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                >
+                  {darkMode ? (
+                    <Sun size={16} className="text-yellow-500 shrink-0" />
+                  ) : (
+                    <Moon size={16} className="text-gray-400 shrink-0" />
+                  )}
+                  {darkMode ? 'Light Mode' : 'Dark Mode'}
+                  <span
+                    className={`ml-auto w-8 h-4 rounded-full relative transition-colors ${
+                      darkMode ? 'bg-indigo-600' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${
+                        darkMode ? 'translate-x-4' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {/* Logout (only when logged in) */}
+                {currentUser && (
+                  <button
+                    onClick={() => {
+                      logout();
+                      closeDrawer();
+                    }}
+                    className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                  >
+                    <LogOut size={16} className="shrink-0" />
+                    Logout
+                  </button>
+                )}
+              </div>
             </nav>
 
             {/* Drawer footer */}
             <div className="px-5 py-4 border-t border-gray-100 text-xs text-gray-400">
-              &copy; 2026 Shopora. All rights reserved.
+              &copy; {new Date().getFullYear()} Shopora. All rights reserved.
             </div>
           </div>
         </div>

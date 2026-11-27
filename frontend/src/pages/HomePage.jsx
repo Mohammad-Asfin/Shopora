@@ -1,43 +1,26 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
   Flame,
-  Truck,
-  RotateCcw,
-  ShieldCheck,
-  BadgeCheck,
 } from 'lucide-react';
 import ProductCard from '../components/product/ProductCard';
-import { getFeaturedProducts, getDealProducts, getMainCategories } from '../services/mockDataService';
+import { getDealProducts, getMainCategories } from '../services/mockDataService';
+import { mockProducts } from '../data/products';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * Deal countdown target: end of today (midnight IST) — gives a realistic,
- * real-time demo countdown. If a product has dealEndsAt, we use the nearest
- * dealEndsAt value across all deal products; otherwise we fall back to midnight.
+ * Countdown to next local midnight — always gives a valid HH:MM:SS.
  */
-function getDealDeadline(dealProducts) {
-  const timestamps = dealProducts
-    .filter((p) => p.dealEndsAt)
-    .map((p) => new Date(p.dealEndsAt).getTime())
-    .filter((t) => !isNaN(t) && t > Date.now());
-
-  if (timestamps.length > 0) {
-    return Math.min(...timestamps);
-  }
-  // Fallback: midnight tonight (local time)
-  const midnight = new Date();
-  midnight.setHours(23, 59, 59, 0);
-  return midnight.getTime();
-}
-
-function getTimeLeft(targetMs) {
-  const diff = Math.max(0, targetMs - Date.now());
-  const h = Math.floor(diff / 3_600_000);
+function getTimeToMidnight() {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0); // next midnight
+  const diff = Math.max(0, midnight.getTime() - now.getTime());
+  const h = Math.floor(diff / 3_600_000) % 24;
   const m = Math.floor((diff % 3_600_000) / 60_000);
   const s = Math.floor((diff % 60_000) / 1_000);
   return { h, m, s, expired: diff === 0 };
@@ -71,20 +54,15 @@ const TRUST_ITEMS = [
   },
 ];
 
-// ─── Hero slides – we use the single local banner image ──────────────────────
-// NOTE: hero-banner.png already contains "Shop Smart. Live Better." baked in.
-// For slide 1 we show only the CTA (no headline overlay to avoid duplication).
-// Slide 2 uses a dark overlay with its own text.
+// ─── Hero slides ──────────────────────────────────────────────────────────────
 const HERO_SLIDES = [
   {
-    image: '/images/home/hero-banner.png',
-    headline: null, // image already has the headline text
-    sub: null,
+    headline: 'Shop Smart.\nLive Better.',
+    sub: 'Top brands. Great prices. Everything you need, all in one place.',
     cta: 'Shop Now',
     href: '/products',
   },
   {
-    image: '/images/home/hero-banner.png',
     headline: "Today's Best Deals",
     sub: 'Limited-time offers on top electronics and fashion.',
     cta: 'View Deals',
@@ -111,66 +89,74 @@ function HeroCarousel() {
     return () => clearInterval(timerRef.current);
   }, [next]);
 
-  const slide = HERO_SLIDES[idx];
-
   return (
     <section
       aria-label="Featured promotions carousel"
-      className="relative w-full overflow-hidden rounded-2xl bg-gray-100"
-      style={{ aspectRatio: '1440/400' }}
+      className="relative w-full overflow-hidden rounded-2xl"
+      style={{ aspectRatio: '1440/420' }}
     >
-      {/* Slide image */}
-      <img
-        key={idx}
-        src={slide.image}
-        alt=""
-        aria-hidden="true"
-        className="w-full h-full object-cover object-center"
-      />
+      {/* Background with gradient */}
+      <div className="absolute inset-0 bg-gradient-to-br from-indigo-700 via-indigo-600 to-blue-500">
+        {/* Hero image – positioned on the right */}
+        <img
+          src="/images/home/hero-banner.png"
+          alt=""
+          aria-hidden="true"
+          className="absolute right-0 top-0 h-full w-3/5 object-cover object-center opacity-40 mix-blend-luminosity"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
+        {/* Extra overlay for text legibility */}
+        <div className="absolute inset-0 bg-gradient-to-r from-indigo-800/80 via-indigo-700/50 to-transparent" />
+      </div>
 
-      {/* Text overlay – rendered for slides that have text content.
-          Slide 1 (image already has headline) gets only a CTA at bottom-left.
-          Slide 2+ get a full dark-gradient overlay. */}
-      {slide.headline ? (
-        <div className="absolute inset-0 flex flex-col justify-center px-8 sm:px-14 bg-gradient-to-r from-black/55 via-black/20 to-transparent">
-          <div className="max-w-md">
-            <h1 className="text-white text-2xl sm:text-4xl font-extrabold leading-tight mb-2 whitespace-pre-line drop-shadow">
+      {/* Slides */}
+      {HERO_SLIDES.map((slide, i) => (
+        <div
+          key={i}
+          className={`absolute inset-0 flex flex-col justify-center px-8 sm:px-14 transition-opacity duration-500 ${
+            i === idx ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+          }`}
+          aria-hidden={i !== idx}
+        >
+          <div className="max-w-lg">
+            <h1 className="text-white text-2xl sm:text-4xl lg:text-5xl font-extrabold leading-tight mb-3 whitespace-pre-line drop-shadow-lg">
               {slide.headline}
             </h1>
-            {slide.sub && (
-              <p className="text-white/90 text-sm sm:text-base mb-5 drop-shadow leading-snug">
-                {slide.sub}
-              </p>
-            )}
+            <p className="text-white/90 text-sm sm:text-base mb-6 drop-shadow leading-snug max-w-md">
+              {slide.sub}
+            </p>
             <Link
               to={slide.href}
-              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition active:scale-95"
+              tabIndex={i === idx ? 0 : -1}
+              className="inline-flex items-center gap-2 bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold px-6 py-3 rounded-lg transition active:scale-95 shadow-lg"
             >
               {slide.cta}
               <ArrowRight size={15} />
             </Link>
           </div>
         </div>
-      ) : null}
+      ))}
 
       {/* Prev / Next arrows */}
       <button
         onClick={prev}
         aria-label="Previous slide"
-        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full flex items-center justify-center shadow transition"
+        className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full flex items-center justify-center shadow transition z-20"
       >
         <ChevronLeft size={18} className="text-gray-700" />
       </button>
       <button
         onClick={next}
         aria-label="Next slide"
-        className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full flex items-center justify-center shadow transition"
+        className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/80 hover:bg-white rounded-full flex items-center justify-center shadow transition z-20"
       >
         <ChevronRight size={18} className="text-gray-700" />
       </button>
 
       {/* Dot indicators */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5" role="tablist" aria-label="Slides">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20" role="tablist" aria-label="Slides">
         {HERO_SLIDES.map((_, i) => (
           <button
             key={i}
@@ -189,13 +175,13 @@ function HeroCarousel() {
 }
 
 // ─── Deal Countdown ───────────────────────────────────────────────────────────
-function DealCountdown({ targetMs }) {
-  const [time, setTime] = useState(() => getTimeLeft(targetMs));
+function DealCountdown() {
+  const [time, setTime] = useState(() => getTimeToMidnight());
 
   useEffect(() => {
-    const id = setInterval(() => setTime(getTimeLeft(targetMs)), 1000);
+    const id = setInterval(() => setTime(getTimeToMidnight()), 1000);
     return () => clearInterval(id);
-  }, [targetMs]);
+  }, []);
 
   if (time.expired) return null;
 
@@ -240,15 +226,17 @@ function SectionHeader({ children, viewAllHref, viewAllLabel = 'View All' }) {
 
 // ─── Home Page ─────────────────────────────────────────────────────────────────
 export default function HomePage() {
-  const navigate = useNavigate();
-
   // Fetch data from mock service (sync)
   const dealProducts = getDealProducts();
-  const featuredProducts = getFeaturedProducts();
   const mainCategories = getMainCategories();
 
-  // Memoize deadline so countdown is stable
-  const dealDeadline = useRef(getDealDeadline(dealProducts)).current;
+  // Get deal product IDs
+  const dealIds = new Set(dealProducts.map((p) => p.id));
+
+  // Featured = products marked featured that are NOT in deals
+  const featuredProducts = mockProducts.filter(
+    (p) => p.featured && !dealIds.has(p.id)
+  );
 
   return (
     <main id="main-content" className="bg-gray-50 min-h-screen">
@@ -275,7 +263,7 @@ export default function HomePage() {
 
         {/* ── C. Shop by Category ────────────────────────────────────────── */}
         <section aria-labelledby="section-categories">
-          <SectionHeader viewAllHref="/products" viewAllLabel="View All →">
+          <SectionHeader viewAllHref="/products" viewAllLabel="View All">
             <h2 id="section-categories" className="text-base font-bold text-gray-900">
               Shop by Category
             </h2>
@@ -322,7 +310,7 @@ export default function HomePage() {
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <DealCountdown targetMs={dealDeadline} />
+              <DealCountdown />
               <Link
                 to="/products?deals=true"
                 className="shrink-0 flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
@@ -342,8 +330,6 @@ export default function HomePage() {
                 <ProductCard
                   key={product.id}
                   product={product}
-                  onAddToCart={(p) => console.log('Add to cart:', p.name)}
-                  onWishlist={(p, wishlisted) => console.log('Wishlist:', p.name, wishlisted)}
                 />
               ))}
             </div>
@@ -352,7 +338,7 @@ export default function HomePage() {
 
         {/* ── F. Featured Products ───────────────────────────────────────── */}
         <section aria-labelledby="section-featured">
-          <SectionHeader viewAllHref="/products?featured=true" viewAllLabel="View All Products →">
+          <SectionHeader viewAllHref="/products?featured=true" viewAllLabel="View All Products">
             <h2 id="section-featured" className="text-base font-bold text-gray-900">
               Featured Products
             </h2>
@@ -367,8 +353,6 @@ export default function HomePage() {
                 <ProductCard
                   key={product.id}
                   product={product}
-                  onAddToCart={(p) => console.log('Add to cart:', p.name)}
-                  onWishlist={(p, wishlisted) => console.log('Wishlist:', p.name, wishlisted)}
                 />
               ))}
             </div>

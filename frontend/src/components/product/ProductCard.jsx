@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Star } from 'lucide-react';
+import { useStore } from '../../context/StoreContext.jsx';
 
 /**
  * Formats a number as Indian Rupees: ₹69,999
@@ -48,12 +49,9 @@ function StarRating({ rating, count }) {
  *
  * Props:
  *   product  – product object from mockProducts
- *   onAddToCart  – optional callback(product)
- *   onWishlist   – optional callback(product)
- *   wishlisted   – boolean, whether the product is in wishlist
  */
-export default function ProductCard({ product, onAddToCart, onWishlist, wishlisted = false }) {
-  const [inWishlist, setInWishlist] = useState(wishlisted);
+export default function ProductCard({ product }) {
+  const { addToCart, toggleWishlist, isInWishlist } = useStore();
   const [addedToCart, setAddedToCart] = useState(false);
 
   if (!product) return null;
@@ -63,7 +61,6 @@ export default function ProductCard({ product, onAddToCart, onWishlist, wishlist
     slug,
     name,
     thumbnail,
-    badge,
     discountPercent,
     price,
     originalPrice,
@@ -71,19 +68,19 @@ export default function ProductCard({ product, onAddToCart, onWishlist, wishlist
     reviewCount,
   } = product;
 
+  const inWishlist = isInWishlist(id);
+
   function handleWishlist(e) {
     e.preventDefault();
     e.stopPropagation();
-    const next = !inWishlist;
-    setInWishlist(next);
-    onWishlist?.(product, next);
+    toggleWishlist(id);
   }
 
   function handleAddToCart(e) {
     e.preventDefault();
     e.stopPropagation();
+    addToCart(id);
     setAddedToCart(true);
-    onAddToCart?.(product);
     setTimeout(() => setAddedToCart(false), 1500);
   }
 
@@ -120,10 +117,11 @@ export default function ProductCard({ product, onAddToCart, onWishlist, wishlist
         <div className="aspect-[4/3] flex items-center justify-center p-3">
           <img
             src={thumbnail}
-            alt={name}
+            alt={`${name} – product image`}
             className="w-full h-full object-contain mix-blend-multiply"
             loading="lazy"
             onError={(e) => {
+              e.currentTarget.onerror = null;
               e.currentTarget.src = '/images/brand/shopora-mark.svg';
             }}
           />
