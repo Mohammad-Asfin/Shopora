@@ -57,17 +57,19 @@ export function StoreProvider({ children }) {
   }, [darkMode]);
 
   // ── Cart actions ─────────────────────────────────────────────────────────
-  const addToCart = useCallback((productId) => {
+  const addToCart = useCallback((productId, quantity = 1, maxStock = Infinity) => {
+    const qtyToAdd = Math.max(1, Number(quantity) || 1);
     setCart((prev) => {
       const existing = prev.find((item) => item.productId === productId);
       if (existing) {
+        const nextQty = Math.min(maxStock, existing.quantity + qtyToAdd);
         return prev.map((item) =>
           item.productId === productId
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: nextQty }
             : item
         );
       }
-      return [...prev, { productId, quantity: 1 }];
+      return [...prev, { productId, quantity: Math.min(maxStock, qtyToAdd) }];
     });
   }, []);
 

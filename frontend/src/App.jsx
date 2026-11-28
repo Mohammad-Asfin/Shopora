@@ -3,10 +3,11 @@ import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import HomePage from './pages/HomePage';
 import ProductListingPage from './pages/ProductListingPage';
+import ProductDetailsPage from './pages/ProductDetailsPage';
 
 /**
  * Root application shell.
- * HomePage (Step 2) and ProductListingPage (Step 3) are implemented.
+ * HomePage (Step 2), ProductListingPage (Step 3), and ProductDetailsPage (Step 4) are implemented.
  * Remaining routes are stubs — they will be fleshed out in later steps.
  */
 export default function App() {
@@ -16,8 +17,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<ProductListingPage />} />
+        <Route path="/products/:slug" element={<ProductDetailsPage />} />
         {/* Placeholder routes – implemented in subsequent steps */}
-        <Route path="/products/:slug" element={<PlaceholderPage title="Product Detail" />} />
         <Route path="/cart" element={<PlaceholderPage title="Cart" />} />
         <Route path="/wishlist" element={<PlaceholderPage title="Wishlist" />} />
         <Route path="/login" element={<PlaceholderPage title="Sign In" />} />
