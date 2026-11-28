@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, X, ArrowRight } from 'lucide-react';
+import { Tag, X, ArrowRight, Truck, Sparkles } from 'lucide-react';
 
 function formatINR(amount) {
   return '₹' + Number(amount).toLocaleString('en-IN');
 }
+
+const FREE_DELIVERY_THRESHOLD = 499;
+const DELIVERY_CHARGE = 49;
 
 const MOCK_COUPONS = {
   SHOPORA10: { type: 'percent', value: 10, maxDiscount: 5000, minSubtotal: 1000, label: '10% off (up to ₹5,000)' },
@@ -12,27 +15,31 @@ const MOCK_COUPONS = {
 };
 
 /**
- * CartSummary – Screen 4 Order Summary card with mock coupon input & Checkout CTA.
+ * CartSummary – Screen 4 Order Summary with delivery progress indicator,
+ * product savings callout, mock coupon area, and checkout CTA.
  */
-export default function CartSummary({ itemCount, subtotal }) {
+export default function CartSummary({ itemCount, subtotal, productSavings = 0 }) {
   const [couponCode, setCouponCode] = useState('');
   const [appliedCode, setAppliedCode] = useState(null);
-  const [couponMsg, setCouponMsg] = useState(null); // { type: 'success' | 'error', text }
+  const [couponMsg, setCouponMsg] = useState(null);
 
-  const deliveryFee = subtotal >= 499 || subtotal === 0 ? 0 : 49;
+  const unlockedFreeDelivery = subtotal >= FREE_DELIVERY_THRESHOLD;
+  const deliveryFee = subtotal === 0 || unlockedFreeDelivery ? 0 : DELIVERY_CHARGE;
+  const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+  const deliveryPct = Math.min(100, Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100));
 
-  let discount = 0;
+  let couponDiscount = 0;
   if (appliedCode && MOCK_COUPONS[appliedCode]) {
     const rule = MOCK_COUPONS[appliedCode];
     if (subtotal >= rule.minSubtotal) {
-      discount =
+      couponDiscount =
         rule.type === 'percent'
           ? Math.min(rule.maxDiscount, Math.round((subtotal * rule.value) / 100))
           : rule.value;
     }
   }
 
-  const total = Math.max(0, subtotal - discount + deliveryFee);
+  const total = Math.max(0, subtotal - couponDiscount + deliveryFee);
 
   function handleApplyCoupon(e) {
     e.preventDefault();
@@ -76,33 +83,105 @@ export default function CartSummary({ itemCount, subtotal }) {
         Order Summary
       </h2>
 
+      {/* Delivery Progress Indicator (Mock demo rule) */}
+      {subtotal > 0 && (
+        <div
+          aria-label="Delivery progress"
+          className={`rounded-xl p-3 space-y-2 border ${
+            unlockedFreeDelivery
+              ? 'bg-green-50/70 dark:bg-green-950/30 border-green-200 dark:border-green-900/50'
+              : 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-100 dark:border-indigo-900/50'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs font-medium">
+            <Truck
+              size={14}
+              className={
+                unlockedFreeDelivery
+                  ? 'text-green-600 dark:text-green-400 shrink-0'
+                  : 'text-indigo-600 dark:text-indigo-400 shrink-0'
+              }
+            />
+            <span
+              className={
+                unlockedFreeDelivery
+                  ? 'text-green-700 dark:text-green-300'
+                  : 'text-indigo-700 dark:text-indigo-300'
+              }
+            >
+              {unlockedFreeDelivery
+                ? "You've unlocked free delivery!"
+                : `Add ${formatINR(remainingForFree)} more to unlock free delivery.`}
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-white/80 dark:bg-slate-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                unlockedFreeDelivery ? 'bg-green-500' : 'bg-indigo-600'
+              }`}
+              style={{ width: `${deliveryPct}%` }}
+            />
+          </div>
+          <div className="text-[10px] text-gray-500 dark:text-slate-400">
+            Mock demo rule: Free delivery on orders ₹{FREE_DELIVERY_THRESHOLD}+
+          </div>
+        </div>
+      )}
+
+      {/* Breakdown */}
       <div className="space-y-2.5 text-sm">
         <div className="flex items-center justify-between text-gray-600 dark:text-slate-300">
           <span>Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'})</span>
-          <span className="font-semibold text-gray-900 dark:text-white">{formatINR(subtotal)}</span>
-        </div>
-
-        <div className="flex items-center justify-between text-gray-600 dark:text-slate-300">
-          <span>Delivery</span>
-          <span className={deliveryFee === 0 ? 'font-semibold text-green-600 dark:text-green-400' : 'font-semibold text-gray-900 dark:text-white'}>
-            {deliveryFee === 0 ? 'Free' : formatINR(deliveryFee)}
+          <span className="font-semibold text-gray-900 dark:text-white tabular-nums">
+            {formatINR(subtotal)}
           </span>
         </div>
 
-        {discount > 0 && (
+        {productSavings > 0 && (
           <div className="flex items-center justify-between text-green-600 dark:text-green-400">
-            <span>Coupon Discount ({appliedCode})</span>
-            <span className="font-semibold">-{formatINR(discount)}</span>
+            <span>Product Savings</span>
+            <span className="font-semibold tabular-nums">-{formatINR(productSavings)}</span>
           </div>
         )}
+
+        {couponDiscount > 0 && (
+          <div className="flex items-center justify-between text-green-600 dark:text-green-400">
+            <span>Coupon Discount ({appliedCode})</span>
+            <span className="font-semibold tabular-nums">-{formatINR(couponDiscount)}</span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-gray-600 dark:text-slate-300">
+          <span>Delivery</span>
+          <span
+            className={
+              deliveryFee === 0
+                ? 'font-semibold text-green-600 dark:text-green-400'
+                : 'font-semibold text-gray-900 dark:text-white tabular-nums'
+            }
+          >
+            {deliveryFee === 0 ? 'Free' : formatINR(deliveryFee)}
+          </span>
+        </div>
       </div>
 
+      {/* Product Savings Banner */}
+      {productSavings > 0 && (
+        <div className="flex items-center gap-2 text-xs font-medium text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/30 border border-green-100 dark:border-green-900/40 rounded-lg px-3 py-2">
+          <Sparkles size={13} className="shrink-0" />
+          <span>You are saving {formatINR(productSavings)} on these products.</span>
+        </div>
+      )}
+
+      {/* Final Total */}
       <div className="border-t border-gray-200 dark:border-slate-800 pt-3 flex items-center justify-between">
         <span className="text-base font-bold text-gray-900 dark:text-white">Total</span>
-        <span className="text-lg font-extrabold text-gray-900 dark:text-white">{formatINR(total)}</span>
+        <span className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
+          {formatINR(total)}
+        </span>
       </div>
 
-      {/* Mock Coupon Input */}
+      {/* Mock Coupon Area */}
       <div className="border-t border-gray-100 dark:border-slate-800 pt-3 space-y-2">
         <form onSubmit={handleApplyCoupon} className="flex gap-2">
           <label htmlFor="coupon-input" className="sr-only">
@@ -154,7 +233,7 @@ export default function CartSummary({ itemCount, subtotal }) {
         )}
 
         <p className="text-[10px] text-gray-400">
-          Demo coupons: SHOPORA10, SAVE500 (free delivery over ₹499)
+          Mock coupons: SHOPORA10, SAVE500
         </p>
       </div>
 
