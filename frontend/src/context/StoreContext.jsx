@@ -77,6 +77,19 @@ export function StoreProvider({ children }) {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   }, []);
 
+  const updateCartQuantity = useCallback((productId, nextQty, maxStock = Infinity) => {
+    const qty = Math.max(1, Math.min(maxStock, Number(nextQty) || 1));
+    setCart((prev) =>
+      prev.map((item) =>
+        item.productId === productId ? { ...item, quantity: qty } : item
+      )
+    );
+  }, []);
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+  }, []);
+
   const cartCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart]
@@ -120,6 +133,8 @@ export function StoreProvider({ children }) {
       cartCount,
       addToCart,
       removeFromCart,
+      updateCartQuantity,
+      clearCart,
       // Wishlist
       wishlist,
       wishlistCount,
@@ -133,7 +148,7 @@ export function StoreProvider({ children }) {
       login,
       logout,
     }),
-    [cart, cartCount, addToCart, removeFromCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

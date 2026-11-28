@@ -4,10 +4,12 @@ import Navbar from './components/layout/Navbar';
 import HomePage from './pages/HomePage';
 import ProductListingPage from './pages/ProductListingPage';
 import ProductDetailsPage from './pages/ProductDetailsPage';
+import CartPage from './pages/CartPage';
 
 /**
  * Root application shell.
- * HomePage (Step 2), ProductListingPage (Step 3), and ProductDetailsPage (Step 4) are implemented.
+ * HomePage (Step 2), ProductListingPage (Step 3), ProductDetailsPage (Step 4),
+ * and CartPage (Step 5) are implemented.
  * Remaining routes are stubs — they will be fleshed out in later steps.
  */
 export default function App() {
@@ -18,8 +20,8 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<ProductListingPage />} />
         <Route path="/products/:slug" element={<ProductDetailsPage />} />
+        <Route path="/cart" element={<CartPage />} />
         {/* Placeholder routes – implemented in subsequent steps */}
-        <Route path="/cart" element={<PlaceholderPage title="Cart" />} />
         <Route path="/wishlist" element={<PlaceholderPage title="Wishlist" />} />
         <Route path="/login" element={<PlaceholderPage title="Sign In" />} />
         <Route path="/register" element={<PlaceholderPage title="Create Account" />} />
