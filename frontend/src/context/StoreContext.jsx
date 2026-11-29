@@ -50,6 +50,8 @@ export function StoreProvider({ children }) {
   const [addresses, setAddresses] = useState(() => loadJSON('shopora_addresses', mockAddresses));
   const [orders, setOrders] = useState(() => loadJSON('shopora_orders', mockOrders));
   const [lastOrder, setLastOrder] = useState(() => loadJSON('shopora_last_order', null));
+  // Isolated direct-purchase (Buy Now) intent
+  const [buyNowItem, setBuyNowItem] = useState(null);
 
   // Persist to localStorage on change
   useEffect(() => saveJSON('shopora_cart', cart), [cart]);
@@ -157,7 +159,8 @@ export function StoreProvider({ children }) {
     );
   }, []);
 
-  const placeMockOrder = useCallback((orderPayload) => {
+  const placeMockOrder = useCallback((orderPayload, options = {}) => {
+    const { isBuyNow = false } = options;
     const suffix = String(Date.now()).slice(-6);
     const orderNumber = `#SHO${suffix}`;
     const newOrder = {
@@ -173,8 +176,12 @@ export function StoreProvider({ children }) {
     };
     setOrders((prev) => [newOrder, ...prev]);
     setLastOrder(newOrder);
-    setCart([]);
-    setAppliedCoupon(null);
+    if (isBuyNow) {
+      setBuyNowItem(null);
+    } else {
+      setCart([]);
+      setAppliedCoupon(null);
+    }
     return newOrder;
   }, []);
 
@@ -208,8 +215,10 @@ export function StoreProvider({ children }) {
       orders,
       lastOrder,
       placeMockOrder,
+      buyNowItem,
+      setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

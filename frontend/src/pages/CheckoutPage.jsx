@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, ShoppingBag, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, ShoppingBag, ArrowRight, CheckCircle2, Zap } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getProductById } from '../services/mockDataService';
 import { calculateOrderTotals, formatINR } from '../utils/pricing';
@@ -10,6 +10,7 @@ import Footer from '../components/layout/Footer';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {
     cart,
     appliedCoupon,
@@ -17,17 +18,34 @@ export default function CheckoutPage() {
     addAddress,
     updateAddress,
     placeMockOrder,
+    buyNowItem,
   } = useStore();
+
+  const isBuyNowMode = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem?.productId);
 
   const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0] || null;
   const [selectedAddressId, setSelectedAddressId] = useState(defaultAddr?.id || '');
   const [deliveryMethod, setDeliveryMethod] = useState('standard');
-  const [paymentMethod, setPaymentMethod] = useState('test-mock');
+  const [paymentMethod, setPaymentMethod] = useState('cod');
   const [agreedToTerms, setAgreedToTerms] = useState(true);
   const [formErrors, setFormErrors] = useState({});
   const submittingRef = useRef(false);
 
   const resolvedItems = useMemo(() => {
+    if (isBuyNowMode && buyNowItem) {
+      const product = getProductById(buyNowItem.productId);
+      if (!product || product.stock <= 0) return [];
+      const safeQty = Math.max(1, Math.min(product.stock, Number(buyNowItem.quantity) || 1));
+      return [
+        {
+          product,
+          quantity: safeQty,
+          selectedColor: buyNowItem.selectedColor || '',
+          selectedStorage: buyNowItem.selectedStorage || '',
+        },
+      ];
+    }
+
     return cart
       .map((item) => {
         const product = getProductById(item.productId);
@@ -36,21 +54,29 @@ export default function CheckoutPage() {
         return { product, quantity: safeQty };
       })
       .filter(Boolean);
-  }, [cart]);
+  }, [isBuyNowMode, buyNowItem, cart]);
+
+  const activeCoupon = isBuyNowMode ? null : appliedCoupon;
 
   const totals = useMemo(
-    () => calculateOrderTotals(resolvedItems, appliedCoupon, deliveryMethod),
-    [resolvedItems, appliedCoupon, deliveryMethod]
+    () => calculateOrderTotals(resolvedItems, activeCoupon, deliveryMethod),
+    [resolvedItems, activeCoupon, deliveryMethod]
   );
+
+  const selectedAddr = addresses.find((a) => a.id === selectedAddressId);
+  const selectedPay = MOCK_PAYMENT_METHODS.find((m) => m.id === paymentMethod);
+  const canPlaceOrder =
+    resolvedItems.length > 0 &&
+    Boolean(selectedAddr) &&
+    Boolean(selectedPay) &&
+    agreedToTerms;
 
   function handlePlaceOrder() {
     if (submittingRef.current) return;
     const errors = {};
-    const selectedAddr = addresses.find((a) => a.id === selectedAddressId);
     if (!selectedAddr) {
       errors.address = 'Please select or add a shipping address.';
     }
-    const selectedPay = MOCK_PAYMENT_METHODS.find((m) => m.id === paymentMethod);
     if (!selectedPay) {
       errors.payment = 'Please select a mock payment method.';
     }
@@ -69,32 +95,37 @@ export default function CheckoutPage() {
     submittingRef.current = true;
     setFormErrors({});
 
-    placeMockOrder({
-      subtotal: totals.subtotal,
-      discount: totals.couponDiscount,
-      delivery: totals.deliveryFee,
-      total: totals.total,
-      paymentMethod: selectedPay.label,
-      shippingAddress: {
-        fullName: selectedAddr.fullName,
-        address: selectedAddr.address,
-        city: selectedAddr.city,
-        state: selectedAddr.state,
-        postalCode: selectedAddr.postalCode,
-        phone: selectedAddr.phone,
+    placeMockOrder(
+      {
+        subtotal: totals.subtotal,
+        discount: totals.couponDiscount,
+        delivery: totals.deliveryFee,
+        total: totals.total,
+        paymentMethod: selectedPay.label,
+        shippingAddress: {
+          fullName: selectedAddr.fullName,
+          address: selectedAddr.address,
+          city: selectedAddr.city,
+          state: selectedAddr.state,
+          postalCode: selectedAddr.postalCode,
+          phone: selectedAddr.phone,
+        },
+        estimatedDelivery:
+          deliveryMethod === 'express'
+            ? 'Illustrative mock estimate: 1–2 days'
+            : 'Illustrative mock estimate: 3–5 days',
+        items: resolvedItems.map(({ product, quantity, selectedColor, selectedStorage }) => ({
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          quantity,
+          ...(selectedColor ? { selectedColor } : {}),
+          ...(selectedStorage ? { selectedStorage } : {}),
+          image: product.thumbnail,
+        })),
       },
-      estimatedDelivery:
-        deliveryMethod === 'express'
-          ? 'Illustrative mock estimate: 1–2 days'
-          : 'Illustrative mock estimate: 3–5 days',
-      items: resolvedItems.map(({ product, quantity }) => ({
-        productId: product.id,
-        name: product.name,
-        price: product.price,
-        quantity,
-        image: product.thumbnail,
-      })),
-    });
+      { isBuyNow: isBuyNowMode }
+    );
 
     navigate('/order-success');
   }
@@ -142,9 +173,17 @@ export default function CheckoutPage() {
           <>
             {/* Checkout Heading & Stepper */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-                Checkout
-              </h1>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
+                  Checkout
+                </h1>
+                {isBuyNowMode && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 px-2.5 py-0.5 rounded-full">
+                    <Zap size={11} />
+                    Direct Buy Now
+                  </span>
+                )}
+              </div>
 
               <ol
                 aria-label="Checkout progress"
@@ -174,10 +213,10 @@ export default function CheckoutPage() {
               </ol>
             </div>
 
-            {/* 2-Column Checkout Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left: Shipping + Delivery + Payment */}
-              <div className="lg:col-span-8 space-y-5">
+            {/* Screen 5: 3-Column Desktop Checkout Grid (Shipping | Payment | Order Summary) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Left Column: Shipping Address + Delivery Method */}
+              <div className="lg:col-span-4">
                 <ShippingAddressSection
                   addresses={addresses}
                   selectedAddressId={selectedAddressId}
@@ -192,7 +231,10 @@ export default function CheckoutPage() {
                   unlockedFreeDelivery={totals.unlockedFreeDelivery}
                   addressError={formErrors.address}
                 />
+              </div>
 
+              {/* Middle Column: Payment Method */}
+              <div className="lg:col-span-4">
                 <PaymentMethodSection
                   selectedMethod={paymentMethod}
                   onSelectMethod={(id) => {
@@ -203,23 +245,23 @@ export default function CheckoutPage() {
                 />
               </div>
 
-              {/* Right: Order Summary */}
+              {/* Right Column: Order Summary */}
               <aside
                 aria-label="Checkout order summary"
-                className="lg:col-span-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 sticky top-24"
+                className="lg:col-span-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 lg:sticky lg:top-24"
               >
-                <h2 className="text-base font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-slate-800 pb-3">
+                <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-slate-800 pb-3">
                   Order Summary
                 </h2>
 
                 {/* Compact Items List */}
-                <ul className="divide-y divide-gray-100 dark:divide-slate-800 max-h-56 overflow-y-auto pr-1">
-                  {resolvedItems.map(({ product, quantity }) => (
-                    <li key={product.id} className="py-2.5 flex items-center gap-3">
+                <ul className="divide-y divide-gray-100 dark:divide-slate-800 max-h-52 overflow-y-auto pr-1">
+                  {resolvedItems.map(({ product, quantity, selectedColor, selectedStorage }) => (
+                    <li key={product.id} className="py-2.5 flex items-center gap-2.5">
                       <img
                         src={product.thumbnail}
                         alt={product.name}
-                        className="w-11 h-11 rounded-lg bg-gray-50 dark:bg-slate-800 object-contain p-1 shrink-0"
+                        className="w-10 h-10 rounded-lg bg-gray-50 dark:bg-slate-800 object-contain p-1 shrink-0"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
                           e.currentTarget.src = '/images/brand/shopora-mark.svg';
@@ -231,6 +273,8 @@ export default function CheckoutPage() {
                         </div>
                         <div className="text-[11px] text-gray-500 dark:text-slate-400">
                           Qty: {quantity}
+                          {selectedColor ? ` • ${selectedColor}` : ''}
+                          {selectedStorage ? ` • ${selectedStorage}` : ''}
                         </div>
                       </div>
                       <div className="text-xs font-bold text-gray-900 dark:text-white tabular-nums shrink-0">
@@ -241,7 +285,7 @@ export default function CheckoutPage() {
                 </ul>
 
                 {/* Totals */}
-                <div className="border-t border-gray-100 dark:border-slate-800 pt-3 space-y-2 text-sm">
+                <div className="border-t border-gray-100 dark:border-slate-800 pt-3 space-y-2 text-xs sm:text-sm">
                   <div className="flex items-center justify-between text-gray-600 dark:text-slate-300">
                     <span>Items ({totals.itemCount})</span>
                     <span className="font-semibold text-gray-900 dark:text-white tabular-nums">
@@ -260,7 +304,7 @@ export default function CheckoutPage() {
 
                   {totals.couponDiscount > 0 && (
                     <div className="flex items-center justify-between text-green-600 dark:text-green-400">
-                      <span>Coupon ({appliedCoupon})</span>
+                      <span>Discount ({activeCoupon})</span>
                       <span className="font-semibold tabular-nums">
                         -{formatINR(totals.couponDiscount)}
                       </span>
@@ -313,7 +357,8 @@ export default function CheckoutPage() {
                 <button
                   type="button"
                   onClick={handlePlaceOrder}
-                  className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 shadow-sm"
+                  disabled={!canPlaceOrder}
+                  className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 shadow-sm"
                 >
                   Place Order
                   <ArrowRight size={15} />

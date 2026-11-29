@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Heart, ShoppingCart, Star, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Heart, ShoppingCart, Star, Check, Zap } from 'lucide-react';
 import ProductQuantitySelector from './ProductQuantitySelector';
 import { useStore } from '../../context/StoreContext';
 
@@ -41,7 +42,8 @@ function StarRating({ rating, count }) {
  * ProductInformation – right-hand panel for Screen 3.
  */
 export default function ProductInformation({ product }) {
-  const { addToCart, toggleWishlist, isInWishlist } = useStore();
+  const navigate = useNavigate();
+  const { addToCart, toggleWishlist, isInWishlist, setBuyNowItem } = useStore();
   const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name || '');
   const [selectedStorage, setSelectedStorage] = useState(product.storageOptions?.[0] || '');
@@ -66,6 +68,17 @@ export default function ProductInformation({ product }) {
     addToCart(product.id, quantity, product.stock);
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1800);
+  }
+
+  function handleBuyNow() {
+    if (!inStock || quantity < 1) return;
+    setBuyNowItem({
+      productId: product.id,
+      quantity,
+      selectedColor,
+      selectedStorage,
+    });
+    navigate('/checkout?mode=buy-now');
   }
 
   return (
@@ -194,7 +207,7 @@ export default function ProductInformation({ product }) {
       )}
 
       {/* Quantity + Action Buttons */}
-      <div className="pt-2 flex flex-wrap items-center gap-3">
+      <div className="pt-2 flex flex-wrap items-center gap-2.5 sm:gap-3">
         <ProductQuantitySelector
           quantity={quantity}
           stock={product.stock}
@@ -206,14 +219,25 @@ export default function ProductInformation({ product }) {
           onClick={handleAddToCart}
           disabled={!inStock}
           aria-label={`Add ${product.name} to cart`}
-          className={`flex-1 min-w-[160px] h-10 px-5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${
+          className={`flex-1 min-w-[130px] h-10 px-4 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${
             addedFeedback
               ? 'bg-green-500 text-white'
               : 'bg-indigo-600 hover:bg-indigo-700 text-white'
           }`}
         >
           {addedFeedback ? <Check size={16} /> : <ShoppingCart size={16} />}
-          {addedFeedback ? 'Added to Cart!' : 'Add to Cart'}
+          {addedFeedback ? 'Added!' : 'Add to Cart'}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleBuyNow}
+          disabled={!inStock}
+          aria-label={`Buy ${product.name} now`}
+          className="flex-1 min-w-[120px] h-10 px-4 rounded-lg text-sm font-semibold border-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-500 bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 flex items-center justify-center gap-1.5 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Zap size={15} />
+          Buy Now
         </button>
 
         <button
