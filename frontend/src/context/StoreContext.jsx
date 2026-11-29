@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { mockUsers } from '../data/users.js';
+import { mockAddresses } from '../data/addresses.js';
+import { mockOrders } from '../data/orders.js';
 
 // ─── localStorage helpers ──────────────────────────────────────────────────────
 function loadJSON(key, fallback) {
@@ -41,11 +43,23 @@ export function StoreProvider({ children }) {
   // Mock auth: null = logged out, user object = logged in
   const [currentUser, setCurrentUser] = useState(() => loadJSON('shopora_current_user', null));
 
+  // Applied mock coupon (shared between Cart and Checkout)
+  const [appliedCoupon, setAppliedCoupon] = useState(() => loadJSON('shopora_coupon', null));
+
+  // Mock addresses & orders
+  const [addresses, setAddresses] = useState(() => loadJSON('shopora_addresses', mockAddresses));
+  const [orders, setOrders] = useState(() => loadJSON('shopora_orders', mockOrders));
+  const [lastOrder, setLastOrder] = useState(() => loadJSON('shopora_last_order', null));
+
   // Persist to localStorage on change
   useEffect(() => saveJSON('shopora_cart', cart), [cart]);
   useEffect(() => saveJSON('shopora_wishlist', wishlist), [wishlist]);
   useEffect(() => saveJSON('shopora_dark_mode', darkMode), [darkMode]);
   useEffect(() => saveJSON('shopora_current_user', currentUser), [currentUser]);
+  useEffect(() => saveJSON('shopora_coupon', appliedCoupon), [appliedCoupon]);
+  useEffect(() => saveJSON('shopora_addresses', addresses), [addresses]);
+  useEffect(() => saveJSON('shopora_orders', orders), [orders]);
+  useEffect(() => saveJSON('shopora_last_order', lastOrder), [lastOrder]);
 
   // Apply dark mode class
   useEffect(() => {
@@ -126,6 +140,44 @@ export function StoreProvider({ children }) {
     setCurrentUser(null);
   }, []);
 
+  // ── Addresses & Mock Orders ───────────────────────────────────────────────
+  const addAddress = useCallback((addr) => {
+    const newAddr = {
+      ...addr,
+      id: `addr-${Date.now()}`,
+      isCustom: true,
+    };
+    setAddresses((prev) => [...prev, newAddr]);
+    return newAddr;
+  }, []);
+
+  const updateAddress = useCallback((id, updates) => {
+    setAddresses((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, ...updates } : a))
+    );
+  }, []);
+
+  const placeMockOrder = useCallback((orderPayload) => {
+    const suffix = String(Date.now()).slice(-6);
+    const orderNumber = `#SHO${suffix}`;
+    const newOrder = {
+      id: `order-sho${suffix}`,
+      orderNumber,
+      date: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+      }),
+      status: 'Processing',
+      ...orderPayload,
+    };
+    setOrders((prev) => [newOrder, ...prev]);
+    setLastOrder(newOrder);
+    setCart([]);
+    setAppliedCoupon(null);
+    return newOrder;
+  }, []);
+
   const value = useMemo(
     () => ({
       // Cart
@@ -147,8 +199,17 @@ export function StoreProvider({ children }) {
       currentUser,
       login,
       logout,
+      // Coupon, Addresses, Orders
+      appliedCoupon,
+      setAppliedCoupon,
+      addresses,
+      addAddress,
+      updateAddress,
+      orders,
+      lastOrder,
+      placeMockOrder,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

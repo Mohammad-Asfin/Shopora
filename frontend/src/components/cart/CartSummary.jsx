@@ -1,44 +1,30 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag, X, ArrowRight, Truck, Sparkles } from 'lucide-react';
-
-function formatINR(amount) {
-  return '₹' + Number(amount).toLocaleString('en-IN');
-}
-
-const FREE_DELIVERY_THRESHOLD = 499;
-const DELIVERY_CHARGE = 49;
-
-const MOCK_COUPONS = {
-  SHOPORA10: { type: 'percent', value: 10, maxDiscount: 5000, minSubtotal: 1000, label: '10% off (up to ₹5,000)' },
-  SAVE500: { type: 'flat', value: 500, minSubtotal: 2000, label: '₹500 off orders ₹2,000+' },
-};
+import { useStore } from '../../context/StoreContext';
+import {
+  FREE_DELIVERY_THRESHOLD,
+  STANDARD_DELIVERY_FEE,
+  MOCK_COUPONS,
+  formatINR,
+  calculateCouponDiscount,
+} from '../../utils/pricing';
 
 /**
  * CartSummary – Screen 4 Order Summary with delivery progress indicator,
  * product savings callout, mock coupon area, and checkout CTA.
  */
 export default function CartSummary({ itemCount, subtotal, productSavings = 0 }) {
+  const { appliedCoupon: appliedCode, setAppliedCoupon: setAppliedCode } = useStore();
   const [couponCode, setCouponCode] = useState('');
-  const [appliedCode, setAppliedCode] = useState(null);
   const [couponMsg, setCouponMsg] = useState(null);
 
   const unlockedFreeDelivery = subtotal >= FREE_DELIVERY_THRESHOLD;
-  const deliveryFee = subtotal === 0 || unlockedFreeDelivery ? 0 : DELIVERY_CHARGE;
+  const deliveryFee = subtotal === 0 || unlockedFreeDelivery ? 0 : STANDARD_DELIVERY_FEE;
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
   const deliveryPct = Math.min(100, Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100));
 
-  let couponDiscount = 0;
-  if (appliedCode && MOCK_COUPONS[appliedCode]) {
-    const rule = MOCK_COUPONS[appliedCode];
-    if (subtotal >= rule.minSubtotal) {
-      couponDiscount =
-        rule.type === 'percent'
-          ? Math.min(rule.maxDiscount, Math.round((subtotal * rule.value) / 100))
-          : rule.value;
-    }
-  }
-
+  const couponDiscount = calculateCouponDiscount(appliedCode, subtotal);
   const total = Math.max(0, subtotal - couponDiscount + deliveryFee);
 
   function handleApplyCoupon(e) {
