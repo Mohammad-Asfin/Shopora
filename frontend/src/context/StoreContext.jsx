@@ -21,6 +21,10 @@ function saveJSON(key, value) {
   }
 }
 
+function getCartKey(productId, selectedColor = '', selectedStorage = '') {
+  return `${productId}::${selectedColor || ''}::${selectedStorage || ''}`;
+}
+
 // ─── Context ───────────────────────────────────────────────────────────────────
 const StoreContext = createContext(null);
 
@@ -73,32 +77,57 @@ export function StoreProvider({ children }) {
   }, [darkMode]);
 
   // ── Cart actions ─────────────────────────────────────────────────────────
-  const addToCart = useCallback((productId, quantity = 1, maxStock = Infinity) => {
+  const addToCart = useCallback((productId, quantity = 1, maxStock = Infinity, variant = {}) => {
     const qtyToAdd = Math.max(1, Number(quantity) || 1);
+    const selectedColor = variant?.selectedColor || '';
+    const selectedStorage = variant?.selectedStorage || '';
+    const key = getCartKey(productId, selectedColor, selectedStorage);
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.productId === productId);
+      const existing = prev.find(
+        (item) =>
+          (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
+      );
       if (existing) {
         const nextQty = Math.min(maxStock, existing.quantity + qtyToAdd);
         return prev.map((item) =>
-          item.productId === productId
-            ? { ...item, quantity: nextQty }
+          (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
+            ? { ...item, cartKey: key, quantity: nextQty }
             : item
         );
       }
-      return [...prev, { productId, quantity: Math.min(maxStock, qtyToAdd) }];
+      return [
+        ...prev,
+        {
+          cartKey: key,
+          productId,
+          quantity: Math.min(maxStock, qtyToAdd),
+          ...(selectedColor ? { selectedColor } : {}),
+          ...(selectedStorage ? { selectedStorage } : {}),
+        },
+      ];
     });
   }, []);
 
-  const removeFromCart = useCallback((productId) => {
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  const removeFromCart = useCallback((cartKeyOrProductId) => {
+    setCart((prev) =>
+      prev.filter((item) => {
+        const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
+        return key !== cartKeyOrProductId && item.productId !== cartKeyOrProductId;
+      })
+    );
   }, []);
 
-  const updateCartQuantity = useCallback((productId, nextQty, maxStock = Infinity) => {
+  const updateCartQuantity = useCallback((cartKeyOrProductId, nextQty, maxStock = Infinity) => {
     const qty = Math.max(1, Math.min(maxStock, Number(nextQty) || 1));
     setCart((prev) =>
-      prev.map((item) =>
-        item.productId === productId ? { ...item, quantity: qty } : item
-      )
+      prev.map((item) => {
+        const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
+        if (key === cartKeyOrProductId || item.productId === cartKeyOrProductId) {
+          return { ...item, quantity: qty };
+        }
+        return item;
+      })
     );
   }, []);
 

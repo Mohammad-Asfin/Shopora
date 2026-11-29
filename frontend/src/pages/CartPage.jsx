@@ -30,7 +30,16 @@ export default function CartPage() {
         const product = getProductById(item.productId);
         if (!product) return null;
         const safeQty = Math.max(1, Math.min(product.stock || 1, Number(item.quantity) || 1));
-        return { product, quantity: safeQty };
+        const cartKey =
+          item.cartKey ||
+          `${item.productId}::${item.selectedColor || ''}::${item.selectedStorage || ''}`;
+        return {
+          cartKey,
+          product,
+          quantity: safeQty,
+          selectedColor: item.selectedColor || '',
+          selectedStorage: item.selectedStorage || '',
+        };
       })
       .filter(Boolean);
   }, [cart]);
@@ -50,14 +59,17 @@ export default function CartPage() {
     };
   }, [resolvedItems]);
 
-  function handleRemoveItem(product, quantity) {
-    removeFromCart(product.id);
-    setLastRemoved({ product, quantity });
+  function handleRemoveItem(item) {
+    removeFromCart(item.cartKey);
+    setLastRemoved(item);
   }
 
   function handleUndoRemove() {
     if (!lastRemoved) return;
-    addToCart(lastRemoved.product.id, lastRemoved.quantity, lastRemoved.product.stock);
+    addToCart(lastRemoved.product.id, lastRemoved.quantity, lastRemoved.product.stock, {
+      selectedColor: lastRemoved.selectedColor,
+      selectedStorage: lastRemoved.selectedStorage,
+    });
     setLastRemoved(null);
   }
 
@@ -156,16 +168,18 @@ export default function CartPage() {
               </div>
 
               <div className="space-y-3">
-                {resolvedItems.map(({ product, quantity }) => (
+                {resolvedItems.map((item) => (
                   <CartItemRow
-                    key={product.id}
-                    product={product}
-                    quantity={quantity}
+                    key={item.cartKey}
+                    product={item.product}
+                    quantity={item.quantity}
+                    selectedColor={item.selectedColor}
+                    selectedStorage={item.selectedStorage}
                     onQuantityChange={(nextVal) => {
-                      const computed = typeof nextVal === 'function' ? nextVal(quantity) : nextVal;
-                      updateCartQuantity(product.id, computed, product.stock);
+                      const computed = typeof nextVal === 'function' ? nextVal(item.quantity) : nextVal;
+                      updateCartQuantity(item.cartKey, computed, item.product.stock);
                     }}
-                    onRemove={() => handleRemoveItem(product, quantity)}
+                    onRemove={() => handleRemoveItem(item)}
                   />
                 ))}
               </div>

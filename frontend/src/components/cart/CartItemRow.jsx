@@ -14,11 +14,14 @@ function formatINR(amount) {
 export default function CartItemRow({
   product,
   quantity,
+  selectedColor = '',
+  selectedStorage = '',
   onQuantityChange,
   onRemove,
 }) {
   if (!product) return null;
 
+  const optionLabel = product.category === 'fashion' ? 'Size' : 'Storage';
   const itemSubtotal = Math.round(product.price * quantity);
   const hasSavings = product.originalPrice > product.price;
   const itemSavings = hasSavings
@@ -57,6 +60,21 @@ export default function CartItemRow({
           >
             {product.name}
           </Link>
+
+          {(selectedColor || selectedStorage) && (
+            <div className="flex items-center gap-2.5 flex-wrap text-xs text-gray-500 dark:text-slate-400">
+              {selectedColor && (
+                <span>
+                  Color: <span className="font-medium text-gray-700 dark:text-slate-200">{selectedColor}</span>
+                </span>
+              )}
+              {selectedStorage && (
+                <span>
+                  {optionLabel}: <span className="font-medium text-gray-700 dark:text-slate-200">{selectedStorage}</span>
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className="text-sm font-bold text-gray-900 dark:text-white">

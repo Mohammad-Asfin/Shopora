@@ -51,7 +51,16 @@ export default function CheckoutPage() {
         const product = getProductById(item.productId);
         if (!product) return null;
         const safeQty = Math.max(1, Math.min(product.stock || 1, Number(item.quantity) || 1));
-        return { product, quantity: safeQty };
+        const cartKey =
+          item.cartKey ||
+          `${item.productId}::${item.selectedColor || ''}::${item.selectedStorage || ''}`;
+        return {
+          cartKey,
+          product,
+          quantity: safeQty,
+          selectedColor: item.selectedColor || '',
+          selectedStorage: item.selectedStorage || '',
+        };
       })
       .filter(Boolean);
   }, [isBuyNowMode, buyNowItem, cart]);
@@ -256,8 +265,8 @@ export default function CheckoutPage() {
 
                 {/* Compact Items List */}
                 <ul className="divide-y divide-gray-100 dark:divide-slate-800 max-h-52 overflow-y-auto pr-1">
-                  {resolvedItems.map(({ product, quantity, selectedColor, selectedStorage }) => (
-                    <li key={product.id} className="py-2.5 flex items-center gap-2.5">
+                  {resolvedItems.map(({ cartKey, product, quantity, selectedColor, selectedStorage }) => (
+                    <li key={cartKey || product.id} className="py-2.5 flex items-center gap-2.5">
                       <img
                         src={product.thumbnail}
                         alt={product.name}

@@ -65,7 +65,10 @@ export default function ProductInformation({ product }) {
 
   function handleAddToCart() {
     if (!inStock || quantity < 1) return;
-    addToCart(product.id, quantity, product.stock);
+    addToCart(product.id, quantity, product.stock, {
+      selectedColor,
+      selectedStorage,
+    });
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1800);
   }
