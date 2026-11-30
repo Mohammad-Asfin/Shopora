@@ -80,7 +80,7 @@ export default function ProductCard({ product }) {
   function handleAddToCart(e) {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(id);
+    addToCart(id, 1, product.stock);
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 1500);
   }
