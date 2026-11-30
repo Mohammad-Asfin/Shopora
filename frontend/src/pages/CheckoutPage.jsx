@@ -104,12 +104,30 @@ export default function CheckoutPage() {
     submittingRef.current = true;
     setFormErrors({});
 
+    const now = new Date();
+    const fmtDate = (d) =>
+      d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    const addDays = (d, days) => {
+      const next = new Date(d);
+      next.setDate(next.getDate() + days);
+      return next;
+    };
+    const estRange =
+      deliveryMethod === 'express'
+        ? `${fmtDate(addDays(now, 1))} – ${fmtDate(addDays(now, 2))}`
+        : `${fmtDate(addDays(now, 3))} – ${fmtDate(addDays(now, 5))}`;
+    const todayShort = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+
     placeMockOrder(
       {
         subtotal: totals.subtotal,
         discount: totals.couponDiscount,
         delivery: totals.deliveryFee,
         total: totals.total,
+        deliveryMethod:
+          deliveryMethod === 'express'
+            ? 'Express Delivery (1–2 days)'
+            : 'Standard Delivery (3–5 days)',
         paymentMethod: selectedPay.label,
         shippingAddress: {
           fullName: selectedAddr.fullName,
@@ -119,10 +137,14 @@ export default function CheckoutPage() {
           postalCode: selectedAddr.postalCode,
           phone: selectedAddr.phone,
         },
-        estimatedDelivery:
-          deliveryMethod === 'express'
-            ? 'Illustrative mock estimate: 1–2 days'
-            : 'Illustrative mock estimate: 3–5 days',
+        estimatedDelivery: estRange,
+        trackingSteps: [
+          { step: 'Confirmed', date: todayShort, completed: true, current: true },
+          { step: 'Packed', date: null, completed: false, current: false },
+          { step: 'Shipped', date: null, completed: false, current: false },
+          { step: 'Out for Delivery', date: null, completed: false, current: false },
+          { step: 'Delivered', date: null, completed: false, current: false },
+        ],
         items: resolvedItems.map(({ product, quantity, selectedColor, selectedStorage }) => ({
           productId: product.id,
           name: product.name,

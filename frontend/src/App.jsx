@@ -6,11 +6,12 @@ import ProductListingPage from './pages/ProductListingPage';
 import ProductDetailsPage from './pages/ProductDetailsPage';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
+import OrderSuccessPage from './pages/OrderSuccessPage';
 
 /**
  * Root application shell.
  * HomePage (Step 2), ProductListingPage (Step 3), ProductDetailsPage (Step 4),
- * CartPage (Step 5), and CheckoutPage (Step 6) are implemented.
+ * CartPage (Step 5), CheckoutPage (Step 6), and OrderSuccessPage (Step 7) are implemented.
  * Remaining routes are stubs — they will be fleshed out in later steps.
  */
 export default function App() {
@@ -23,7 +24,7 @@ export default function App() {
         <Route path="/products/:slug" element={<ProductDetailsPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/order-success" element={<PlaceholderPage title="Order Success" />} />
+        <Route path="/order-success" element={<OrderSuccessPage />} />
         {/* Placeholder routes – implemented in subsequent steps */}
         <Route path="/wishlist" element={<PlaceholderPage title="Wishlist" />} />
         <Route path="/login" element={<PlaceholderPage title="Sign In" />} />
