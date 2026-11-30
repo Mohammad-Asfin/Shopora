@@ -46,6 +46,9 @@ export function StoreProvider({ children }) {
 
   // Mock auth: null = logged out, user object = logged in
   const [currentUser, setCurrentUser] = useState(() => loadJSON('shopora_current_user', null));
+  const [registeredUsers, setRegisteredUsers] = useState(() =>
+    loadJSON('shopora_registered_users', [])
+  );
 
   // Applied mock coupon (shared between Cart and Checkout)
   const [appliedCoupon, setAppliedCoupon] = useState(() => loadJSON('shopora_coupon', null));
@@ -62,6 +65,7 @@ export function StoreProvider({ children }) {
   useEffect(() => saveJSON('shopora_wishlist', wishlist), [wishlist]);
   useEffect(() => saveJSON('shopora_dark_mode', darkMode), [darkMode]);
   useEffect(() => saveJSON('shopora_current_user', currentUser), [currentUser]);
+  useEffect(() => saveJSON('shopora_registered_users', registeredUsers), [registeredUsers]);
   useEffect(() => saveJSON('shopora_coupon', appliedCoupon), [appliedCoupon]);
   useEffect(() => saveJSON('shopora_addresses', addresses), [addresses]);
   useEffect(() => saveJSON('shopora_orders', orders), [orders]);
@@ -162,10 +166,51 @@ export function StoreProvider({ children }) {
   }, []);
 
   // ── Mock auth ─────────────────────────────────────────────────────────────
-  const login = useCallback((userId) => {
-    const user = mockUsers.find((u) => u.id === userId) || mockUsers[0];
-    setCurrentUser(user);
-  }, []);
+  const allUsers = useMemo(
+    () => [...mockUsers, ...registeredUsers],
+    [registeredUsers]
+  );
+
+  const login = useCallback(
+    (userId) => {
+      const user = allUsers.find((u) => u.id === userId) || mockUsers[0];
+      setCurrentUser(user);
+    },
+    [allUsers]
+  );
+
+  const register = useCallback(
+    ({ name, email }) => {
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const exists = allUsers.some(
+        (u) => u.email.toLowerCase() === normalizedEmail
+      );
+      if (exists) {
+        return {
+          ok: false,
+          error: 'An account with this email address already exists.',
+        };
+      }
+
+      const newUser = {
+        id: `user-${Date.now()}`,
+        name: String(name || '').trim(),
+        email: String(email || '').trim(),
+        role: 'customer',
+        avatar: '/images/users/john-doe.png',
+        phone: '',
+        joinedDate: new Date().toISOString().slice(0, 10),
+        defaultAddressId: addresses[0]?.id || 'addr-001',
+        wishlistCount: wishlist.length,
+        ordersCount: orders.length,
+      };
+
+      setRegisteredUsers((prev) => [...prev, newUser]);
+      setCurrentUser(newUser);
+      return { ok: true, user: newUser };
+    },
+    [allUsers, addresses, wishlist.length, orders.length]
+  );
 
   const logout = useCallback(() => {
     setCurrentUser(null);
@@ -233,7 +278,9 @@ export function StoreProvider({ children }) {
       toggleDarkMode,
       // Auth
       currentUser,
+      allUsers,
       login,
+      register,
       logout,
       // Coupon, Addresses, Orders
       appliedCoupon,
@@ -247,7 +294,7 @@ export function StoreProvider({ children }) {
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, login, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, register, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
