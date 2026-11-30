@@ -10,13 +10,6 @@ import {
   Home,
   Grid3X3,
   Flame,
-  Sparkles,
-  Monitor,
-  Shirt,
-  Sofa,
-  Sparkle,
-  Dumbbell,
-  BookOpen,
   ShoppingCart,
   ClipboardList,
   MapPin,
@@ -24,6 +17,8 @@ import {
   Moon,
   Sun,
   LogOut,
+  LogIn,
+  UserPlus,
   LayoutDashboard,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext.jsx';
@@ -42,26 +37,16 @@ const NAV_CATEGORIES = [
   { label: 'Books', href: '/products?category=books' },
 ];
 
-// ─── Mobile drawer nav – browsing links ──────────────────────────────────────
-const DRAWER_BROWSE = [
-  { label: 'Home', href: '/', icon: Home },
-  { label: 'All Categories', href: '/products', icon: Grid3X3 },
-  { label: "Today's Deals", href: '/products?deals=true', icon: Flame },
-  { label: 'New Arrivals', href: '/products?sort=newest', icon: Sparkles },
-  { label: 'Electronics', href: '/products?category=electronics', icon: Monitor },
-  { label: 'Fashion', href: '/products?category=fashion', icon: Shirt },
-  { label: 'Home & Living', href: '/products?category=home-living', icon: Sofa },
-  { label: 'Beauty', href: '/products?category=beauty', icon: Sparkle },
-  { label: 'Sports', href: '/products?category=sports', icon: Dumbbell },
-  { label: 'Books', href: '/products?category=books', icon: BookOpen },
-];
-
-const DRAWER_ACCOUNT = [
-  { label: 'Wishlist', href: '/wishlist', icon: Heart },
-  { label: 'My Cart', href: '/cart', icon: ShoppingCart },
-  { label: 'My Orders', href: '/orders', icon: ClipboardList },
-  { label: 'Addresses', href: '/account', icon: MapPin },
-  { label: 'My Account', href: '/account', icon: UserCircle },
+// ─── Mobile drawer nav items (Screen 9) ───────────────────────────────────────
+const DRAWER_ITEMS = [
+  { label: 'Home', href: '/', icon: Home, match: (p, s) => p === '/' },
+  { label: 'Categories', href: '/products', icon: Grid3X3, match: (p, s) => p === '/products' && !s.includes('deals=true') },
+  { label: "Today's Deals", href: '/products?deals=true', icon: Flame, match: (p, s) => p === '/products' && s.includes('deals=true') },
+  { label: 'My Orders', href: '/orders', icon: ClipboardList, match: (p) => p.startsWith('/orders') },
+  { label: 'Wishlist', href: '/wishlist', icon: Heart, match: (p) => p === '/wishlist' },
+  { label: 'My Cart', href: '/cart', icon: ShoppingCart, match: (p) => p === '/cart' },
+  { label: 'Addresses', href: '/account?tab=addresses', icon: MapPin, match: (p, s) => p === '/account' && s.includes('addresses') },
+  { label: 'Profile', href: '/account', icon: UserCircle, match: (p, s) => p === '/account' && !s.includes('addresses') },
 ];
 
 export default function Navbar() {
@@ -319,85 +304,89 @@ export default function Navbar() {
               </button>
             </div>
 
-            {/* Browse links */}
-            <nav aria-label="Mobile navigation" className="flex-1 py-2">
-              <div className="px-4 py-2">
-                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Browse</span>
+            {/* Authenticated User Header (when logged in) */}
+            {currentUser && (
+              <div className="px-4 py-3 bg-indigo-50/70 dark:bg-slate-800/70 border-b border-gray-100 dark:border-slate-800 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                    {currentUser.name}
+                  </div>
+                  <div className="text-[10px] font-medium uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
+                    {currentUser.role || 'Customer'}
+                  </div>
+                </div>
               </div>
-              {DRAWER_BROWSE.map((item) => {
+            )}
+
+            {/* Navigation items (Screen 9) */}
+            <nav aria-label="Mobile navigation" className="flex-1 py-2">
+              {DRAWER_ITEMS.map((item) => {
                 const Icon = item.icon;
+                const active = item.match(location.pathname, location.search);
                 return (
                   <Link
-                    key={item.href + item.label}
+                    key={item.label}
                     to={item.href}
                     onClick={closeDrawer}
-                    className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex items-center gap-3 px-5 py-3 text-sm font-medium transition ${
+                      active
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-semibold border-l-2 border-indigo-600'
+                        : 'text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-slate-800'
+                    }`}
                   >
-                    <Icon size={16} className="text-gray-400 shrink-0" />
-                    {item.label}
+                    <Icon
+                      size={17}
+                      className={active ? 'text-indigo-600 dark:text-indigo-400 shrink-0' : 'text-gray-400 shrink-0'}
+                    />
+                    <span>{item.label}</span>
+                    {item.label === 'Wishlist' && wishlistCount > 0 && (
+                      <span className="ml-auto text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 px-1.5 py-0.5 rounded-full">
+                        {wishlistCount}
+                      </span>
+                    )}
+                    {item.label === 'My Cart' && cartCount > 0 && (
+                      <span className="ml-auto text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-600 dark:text-red-300 px-1.5 py-0.5 rounded-full">
+                        {cartCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
 
-              {/* Account & Utilities */}
-              <div className="mt-2 border-t border-gray-100 pt-2">
-                <div className="px-4 py-2">
-                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Account</span>
-                </div>
-                {DRAWER_ACCOUNT.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href + item.label}
-                      to={item.href}
-                      onClick={closeDrawer}
-                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
-                    >
-                      <Icon size={16} className="text-gray-400 shrink-0" />
-                      {item.label}
-                      {item.label === 'Wishlist' && wishlistCount > 0 && (
-                        <span className="ml-auto text-[10px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">{wishlistCount}</span>
-                      )}
-                      {item.label === 'My Cart' && cartCount > 0 && (
-                        <span className="ml-auto text-[10px] font-bold bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full">{cartCount}</span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-
               {/* Admin Dashboard (only if admin) */}
               {currentUser?.role === 'admin' && (
                 <Link
-                  to="/admin"
+                  to="/account"
                   onClick={closeDrawer}
-                  className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 transition"
+                  className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
                 >
-                  <LayoutDashboard size={16} className="text-indigo-400 shrink-0" />
+                  <LayoutDashboard size={17} className="text-indigo-500 shrink-0" />
                   Admin Dashboard
                 </Link>
               )}
 
-              {/* Utilities section */}
-              <div className="mt-2 border-t border-gray-100 pt-2">
-                <div className="px-4 py-2">
-                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Settings</span>
-                </div>
-
+              {/* Divider + Dark Mode + Auth */}
+              <div className="mt-2 border-t border-gray-100 dark:border-slate-800 pt-2">
                 {/* Dark Mode toggle */}
                 <button
+                  type="button"
                   onClick={toggleDarkMode}
-                  className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                  aria-pressed={darkMode}
+                  className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-slate-800 transition"
                 >
                   {darkMode ? (
-                    <Sun size={16} className="text-yellow-500 shrink-0" />
+                    <Sun size={17} className="text-yellow-500 shrink-0" />
                   ) : (
-                    <Moon size={16} className="text-gray-400 shrink-0" />
+                    <Moon size={17} className="text-gray-400 shrink-0" />
                   )}
-                  {darkMode ? 'Light Mode' : 'Dark Mode'}
+                  <span>Dark Mode</span>
                   <span
                     className={`ml-auto w-8 h-4 rounded-full relative transition-colors ${
-                      darkMode ? 'bg-indigo-600' : 'bg-gray-300'
+                      darkMode ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-slate-700'
                     }`}
                   >
                     <span
@@ -408,18 +397,37 @@ export default function Navbar() {
                   </span>
                 </button>
 
-                {/* Logout (only when logged in) */}
-                {currentUser && (
+                {currentUser ? (
                   <button
+                    type="button"
                     onClick={() => {
                       logout();
                       closeDrawer();
                     }}
-                    className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                    className="flex items-center gap-3 w-full px-5 py-3 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition"
                   >
-                    <LogOut size={16} className="shrink-0" />
+                    <LogOut size={17} className="shrink-0" />
                     Logout
                   </button>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={closeDrawer}
+                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-slate-800 transition"
+                    >
+                      <LogIn size={17} className="text-gray-400 shrink-0" />
+                      Sign In
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={closeDrawer}
+                      className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50/60 dark:hover:bg-slate-800 transition"
+                    >
+                      <UserPlus size={17} className="text-gray-400 shrink-0" />
+                      Create Account
+                    </Link>
+                  </>
                 )}
               </div>
             </nav>
