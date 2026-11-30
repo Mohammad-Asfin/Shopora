@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { mockUsers } from '../data/users.js';
 import { mockAddresses } from '../data/addresses.js';
 import { mockOrders } from '../data/orders.js';
+import { createPasswordCredential, verifyPasswordCredential } from '../utils/mockAuth.js';
 
 // ─── localStorage helpers ──────────────────────────────────────────────────────
 function loadJSON(key, fallback) {
@@ -23,6 +24,12 @@ function saveJSON(key, value) {
 
 function getCartKey(productId, selectedColor = '', selectedStorage = '') {
   return `${productId}::${selectedColor || ''}::${selectedStorage || ''}`;
+}
+
+function sanitizeUser(user) {
+  if (!user) return null;
+  const { passwordSalt, passwordHash, ...safeUser } = user;
+  return safeUser;
 }
 
 // ─── Context ───────────────────────────────────────────────────────────────────
@@ -174,42 +181,118 @@ export function StoreProvider({ children }) {
   const login = useCallback(
     (userId) => {
       const user = allUsers.find((u) => u.id === userId) || mockUsers[0];
-      setCurrentUser(user);
+      setCurrentUser(sanitizeUser(user));
     },
     [allUsers]
   );
 
-  const register = useCallback(
-    ({ name, email }) => {
+  const authenticateUser = useCallback(
+    async (email, password) => {
       const normalizedEmail = String(email || '').trim().toLowerCase();
-      const exists = allUsers.some(
+      if (!normalizedEmail || !password) {
+        return {
+          ok: false,
+          error: 'Invalid email or password. No matching account was found.',
+        };
+      }
+
+      // 1. Preserve static demo account behavior
+      const demoUser = mockUsers.find(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
-      if (exists) {
+      if (demoUser) {
+        const safeUser = sanitizeUser(demoUser);
+        setCurrentUser(safeUser);
+        return { ok: true, user: safeUser };
+      }
+
+      // 2. Authenticate registered mock users via salted PBKDF2 hash
+      const regUser = registeredUsers.find(
+        (u) => u.email.toLowerCase() === normalizedEmail
+      );
+      if (!regUser) {
+        return {
+          ok: false,
+          error: 'Invalid email or password. No matching account was found.',
+        };
+      }
+
+      // Handle legacy Step 12 profile-only records (no passwordSalt / passwordHash)
+      if (!regUser.passwordSalt || !regUser.passwordHash) {
+        return {
+          ok: false,
+          legacyAccount: true,
+          error:
+            'This mock account was created without credentials. Please register again with this email to set a password.',
+        };
+      }
+
+      const valid = await verifyPasswordCredential(
+        password,
+        regUser.passwordSalt,
+        regUser.passwordHash
+      );
+      if (!valid) {
+        return {
+          ok: false,
+          error: 'Invalid email or password. No matching account was found.',
+        };
+      }
+
+      const safeUser = sanitizeUser(regUser);
+      setCurrentUser(safeUser);
+      return { ok: true, user: safeUser };
+    },
+    [registeredUsers]
+  );
+
+  const register = useCallback(
+    async ({ name, email, password }) => {
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const inStaticUsers = mockUsers.some(
+        (u) => u.email.toLowerCase() === normalizedEmail
+      );
+      const existingReg = registeredUsers.find(
+        (u) => u.email.toLowerCase() === normalizedEmail
+      );
+      const isLegacyUpgrade =
+        existingReg && (!existingReg.passwordSalt || !existingReg.passwordHash);
+
+      if (inStaticUsers || (existingReg && !isLegacyUpgrade)) {
         return {
           ok: false,
           error: 'An account with this email address already exists.',
         };
       }
 
-      const newUser = {
-        id: `user-${Date.now()}`,
+      const { passwordSalt, passwordHash } = await createPasswordCredential(password);
+
+      const profile = {
+        id: isLegacyUpgrade ? existingReg.id : `user-${Date.now()}`,
         name: String(name || '').trim(),
         email: String(email || '').trim(),
         role: 'customer',
         avatar: '/images/users/john-doe.png',
-        phone: '',
-        joinedDate: new Date().toISOString().slice(0, 10),
-        defaultAddressId: addresses[0]?.id || 'addr-001',
+        phone: existingReg?.phone || '',
+        joinedDate: existingReg?.joinedDate || new Date().toISOString().slice(0, 10),
+        defaultAddressId: existingReg?.defaultAddressId || addresses[0]?.id || 'addr-001',
         wishlistCount: wishlist.length,
         ordersCount: orders.length,
       };
 
-      setRegisteredUsers((prev) => [...prev, newUser]);
-      setCurrentUser(newUser);
-      return { ok: true, user: newUser };
+      const storedUser = { ...profile, passwordSalt, passwordHash };
+
+      setRegisteredUsers((prev) =>
+        isLegacyUpgrade
+          ? prev.map((u) => (u.id === existingReg.id ? storedUser : u))
+          : [...prev, storedUser]
+      );
+
+      const safeUser = sanitizeUser(storedUser);
+      setCurrentUser(safeUser);
+      return { ok: true, user: safeUser };
     },
-    [allUsers, addresses, wishlist.length, orders.length]
+    [registeredUsers, addresses, wishlist.length, orders.length]
   );
 
   const logout = useCallback(() => {
@@ -280,6 +363,7 @@ export function StoreProvider({ children }) {
       currentUser,
       allUsers,
       login,
+      authenticateUser,
       register,
       logout,
       // Coupon, Addresses, Orders
@@ -294,7 +378,7 @@ export function StoreProvider({ children }) {
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, register, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

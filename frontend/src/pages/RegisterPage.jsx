@@ -89,7 +89,7 @@ export default function RegisterPage() {
     return () => clearTimeout(timer);
   }, [registerSuccess, navigate]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting || registerSuccess) return;
     setFormError('');
@@ -98,10 +98,11 @@ export default function RegisterPage() {
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      const result = register({
+    try {
+      const result = await register({
         name: fullName.trim(),
         email: email.trim(),
+        password,
       });
 
       if (!result.ok) {
@@ -112,7 +113,10 @@ export default function RegisterPage() {
 
       setIsSubmitting(false);
       setRegisterSuccess(true);
-    }, 300);
+    } catch {
+      setIsSubmitting(false);
+      setFormError('Could not create account. Please try again.');
+    }
   };
 
   return (

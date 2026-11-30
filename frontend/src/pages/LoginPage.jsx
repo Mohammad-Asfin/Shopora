@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Info, ArrowRight, LogOut } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { mockUsers } from '../data/users';
 import Footer from '../components/layout/Footer';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -13,7 +12,7 @@ const REMEMBER_EMAIL_KEY = 'shopora_remember_email';
  * Uses existing StoreContext mock auth without backend APIs or hardcoded secrets.
  */
 export default function LoginPage() {
-  const { currentUser, login, logout } = useStore();
+  const { currentUser, authenticateUser, logout } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -41,6 +40,7 @@ export default function LoginPage() {
 
   const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
   const [formError, setFormError] = useState('');
+  const [legacyAccountNotice, setLegacyAccountNotice] = useState(false);
   const [forgotNotice, setForgotNotice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signInSuccess, setSignInSuccess] = useState(false);
@@ -86,25 +86,26 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [signInSuccess, navigate, redirectTo]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || signInSuccess) return;
     setFormError('');
+    setLegacyAccountNotice(false);
     setForgotNotice(false);
 
     if (!validate()) return;
 
     setIsSubmitting(true);
-    const trimmedEmail = email.trim().toLowerCase();
 
-    // Brief async delay for accessible loading state
-    setTimeout(() => {
-      const matchedUser = mockUsers.find(
-        (u) => u.email.toLowerCase() === trimmedEmail
-      );
+    try {
+      const result = await authenticateUser(email.trim(), password);
 
-      if (!matchedUser) {
+      if (!result.ok) {
         setIsSubmitting(false);
-        setFormError('Invalid email or password. No matching account was found.');
+        setLegacyAccountNotice(Boolean(result.legacyAccount));
+        setFormError(
+          result.error || 'Invalid email or password. No matching account was found.'
+        );
         return;
       }
 
@@ -118,10 +119,12 @@ export default function LoginPage() {
         // ignore storage errors
       }
 
-      login(matchedUser.id);
       setIsSubmitting(false);
       setSignInSuccess(true);
-    }, 300);
+    } catch {
+      setIsSubmitting(false);
+      setFormError('Unable to sign in right now. Please try again.');
+    }
   };
 
   return (
@@ -213,7 +216,19 @@ export default function LoginPage() {
                       className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300"
                     >
                       <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{formError}</span>
+                      <div className="space-y-1">
+                        <span>{formError}</span>
+                        {legacyAccountNotice && (
+                          <div>
+                            <Link
+                              to="/register"
+                              className="font-semibold underline hover:text-red-900 dark:hover:text-red-100"
+                            >
+                              Set password on Create Account
+                            </Link>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 
