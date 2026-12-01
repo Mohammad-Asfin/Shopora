@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useStore } from './context/StoreContext';
 import Navbar from './components/layout/Navbar';
 import HomePage from './pages/HomePage';
@@ -23,9 +23,13 @@ import AdminDashboardPage, { AdminAccessDenied } from './pages/AdminDashboardPag
  * RegisterPage (Step 12), AddressBookPage (Step 13), and AdminDashboardPage (Step 14) are implemented.
  */
 export default function App() {
+  const location = useLocation();
+  const { currentUser } = useStore();
+  const isAdminShell = location.pathname === '/admin' && currentUser?.role === 'admin';
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col">
-      <Navbar />
+      {!isAdminShell && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<ProductListingPage />} />
