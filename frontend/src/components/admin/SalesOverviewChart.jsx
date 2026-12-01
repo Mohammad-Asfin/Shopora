@@ -2,20 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { formatINR } from '../../utils/pricing';
 
-/**
- * Parses an order date string (e.g. "Jan 10, 2024") into a year-month key & label.
- */
-function parseOrderMonth(dateStr) {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) {
-    return { sortKey: '0000-00', label: 'Unknown' };
-  }
-  const year = parsed.getFullYear();
-  const month = String(parsed.getMonth() + 1).padStart(2, '0');
-  const label = parsed.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  return { sortKey: `${year}-${month}`, label };
-}
-
 function formatCompactINR(amount) {
   if (amount === 0) return '₹0';
   if (amount >= 100000) {
@@ -26,9 +12,6 @@ function formatCompactINR(amount) {
   return `₹${amount}`;
 }
 
-/**
- * Computes clean, evenly spaced Y-axis ticks (e.g. ₹0, ₹50k, ₹1L, ₹1.5L).
- */
 function computeNiceScale(maxValue) {
   if (maxValue <= 0) return { niceMax: 50000, ticks: [0, 25000, 50000] };
   const targetSteps = 3;
@@ -51,9 +34,6 @@ function computeNiceScale(maxValue) {
   return { niceMax, ticks };
 }
 
-/**
- * Builds a smooth cubic Bezier SVG path clamped within [minY, maxY].
- */
 function buildSmoothLinePath(points, minY, maxY) {
   if (points.length === 0) return '';
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
@@ -73,31 +53,77 @@ function buildSmoothLinePath(points, minY, maxY) {
   return d;
 }
 
+function getBucketInfo(dateObj, mode) {
+  const y = dateObj.getFullYear();
+  const m = dateObj.getMonth();
+  const d = dateObj.getDate();
+
+  if (mode === 'month') {
+    const sortKey = `${y}-${String(m + 1).padStart(2, '0')}`;
+    const label = dateObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    return { sortKey, label };
+  }
+
+  if (mode === 'week') {
+    const dayOfWeek = dateObj.getDay();
+    const weekStart = new Date(y, m, d - dayOfWeek);
+    const sortKey = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(
+      weekStart.getDate()
+    ).padStart(2, '0')}`;
+    const label = `Wk ${weekStart.toLocaleDateString('en-US', { month: 'short', day: '2-digit' })}`;
+    return { sortKey, label };
+  }
+
+  // Daily bucket
+  const sortKey = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const label = dateObj.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+  return { sortKey, label };
+}
+
 /**
  * Responsive, accessible inline SVG line chart for "Sales overview".
- * Shows discrete points when < 3 months of data exist, and connects points
- * with a smooth indigo line + subtle area fill when 3+ months exist.
+ * Aggregates non-cancelled orders into daily, weekly, or monthly buckets based on range/density.
+ * Connects 2+ genuine data points with a smooth indigo line and subtle gradient area fill.
  */
-export default function SalesOverviewChart({ orders = [] }) {
+export default function SalesOverviewChart({ orders = [], rangeLabel = '', rangeDays = null }) {
   const [activeIndex, setActiveIndex] = useState(null);
+
+  const nonCancelled = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status !== 'Cancelled')
+        .map((o) => ({ ...o, _parsed: new Date(o.date) }))
+        .filter((o) => !Number.isNaN(o._parsed.getTime())),
+    [orders]
+  );
+
+  const bucketMode = useMemo(() => {
+    if (nonCancelled.length === 0) return 'day';
+    const distinctMonths = new Set(
+      nonCancelled.map((o) => `${o._parsed.getFullYear()}-${o._parsed.getMonth()}`)
+    ).size;
+    const distinctDays = new Set(
+      nonCancelled.map((o) => o._parsed.toISOString().slice(0, 10))
+    ).size;
+
+    if (rangeDays !== null && rangeDays <= 45) return 'day';
+    if (rangeDays !== null && rangeDays <= 180) {
+      return distinctDays <= 14 ? 'day' : 'week';
+    }
+    return distinctMonths >= 3 ? 'month' : 'day';
+  }, [nonCancelled, rangeDays]);
 
   const series = useMemo(() => {
     const map = new Map();
-    for (const order of orders) {
-      if (order.status === 'Cancelled') continue;
-      const { sortKey, label } = parseOrderMonth(order.date);
+    for (const order of nonCancelled) {
+      const { sortKey, label } = getBucketInfo(order._parsed, bucketMode);
       const prev = map.get(sortKey) || { sortKey, label, revenue: 0, count: 0 };
       prev.revenue += Number(order.total) || 0;
       prev.count += 1;
       map.set(sortKey, prev);
     }
     return Array.from(map.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-  }, [orders]);
-
-  const nonCancelledCount = useMemo(
-    () => orders.filter((o) => o.status !== 'Cancelled').length,
-    [orders]
-  );
+  }, [nonCancelled, bucketMode]);
 
   if (series.length === 0) {
     return (
@@ -105,18 +131,23 @@ export default function SalesOverviewChart({ orders = [] }) {
         aria-labelledby="sales-overview-heading"
         className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between"
       >
-        <div className="flex items-center justify-between gap-2 mb-4">
+        <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <h2 id="sales-overview-heading" className="text-base font-semibold text-gray-900 dark:text-white">
             Sales overview
           </h2>
+          {rangeLabel && (
+            <span className="text-xs font-medium text-gray-500 dark:text-slate-400">
+              {rangeLabel}
+            </span>
+          )}
         </div>
         <div className="flex flex-col items-center justify-center py-10 px-4 text-center border border-dashed border-gray-200 dark:border-slate-800 rounded-xl">
           <BarChart3 size={28} className="text-gray-400 dark:text-slate-500 mb-2" aria-hidden="true" />
           <p className="text-sm font-semibold text-gray-700 dark:text-slate-200">
-            No sales data for this period
+            No matching mock orders in this range
           </p>
           <p className="text-[13px] text-gray-500 dark:text-slate-400 mt-1">
-            Select a broader date range to view monthly revenue.
+            Select a broader date range or reset to All time to view order revenue.
           </p>
         </div>
       </section>
@@ -124,10 +155,10 @@ export default function SalesOverviewChart({ orders = [] }) {
   }
 
   const width = 580;
-  const height = 220;
+  const height = 230;
   const padLeft = 56;
-  const padRight = 28;
-  const padTop = 26;
+  const padRight = 32;
+  const padTop = 32;
   const padBottom = 36;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
@@ -141,27 +172,30 @@ export default function SalesOverviewChart({ orders = [] }) {
     y: baselineY - (value / niceMax) * plotH,
   }));
 
-  const isSparse = series.length < 3;
-  const dateRangeLabel =
-    series.length === 1
-      ? series[0].label
-      : `${series[0].label} – ${series[series.length - 1].label}`;
+  const hasLine = series.length >= 2;
+  const displayedSpan =
+    rangeLabel ||
+    (series.length === 1 ? series[0].label : `${series[0].label} – ${series[series.length - 1].label}`);
 
   const points = series.map((d, idx) => {
-    const x = isSparse
-      ? padLeft + ((idx + 0.5) / series.length) * plotW
-      : padLeft + (idx / (series.length - 1)) * plotW;
+    const x =
+      series.length === 1
+        ? padLeft + plotW / 2
+        : padLeft + (idx / (series.length - 1)) * plotW;
     const y = baselineY - (d.revenue / niceMax) * plotH;
     return { ...d, x, y };
   });
 
-  const linePath = !isSparse ? buildSmoothLinePath(points, padTop, baselineY) : '';
-  const areaPath =
-    !isSparse && points.length >= 3
-      ? `${linePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
-      : '';
+  const linePath = hasLine ? buildSmoothLinePath(points, padTop, baselineY) : '';
+  const areaPath = hasLine
+    ? `${linePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
+    : '';
 
   const hovered = activeIndex !== null ? points[activeIndex] : null;
+  const peakIndex = points.reduce(
+    (best, p, idx) => (p.revenue >= points[best].revenue ? idx : best),
+    0
+  );
 
   return (
     <section
@@ -174,7 +208,7 @@ export default function SalesOverviewChart({ orders = [] }) {
             Sales overview
           </h2>
           <p className="text-[13px] text-gray-500 dark:text-slate-400">
-            Monthly revenue from {nonCancelledCount} active {nonCancelledCount === 1 ? 'order' : 'orders'}
+            Revenue from {nonCancelled.length} active {nonCancelled.length === 1 ? 'order' : 'orders'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -187,8 +221,8 @@ export default function SalesOverviewChart({ orders = [] }) {
               {hovered.count === 1 ? 'order' : 'orders'})
             </div>
           ) : (
-            <span className="text-[13px] font-medium text-gray-500 dark:text-slate-400">
-              {dateRangeLabel}
+            <span className="text-xs font-medium text-gray-500 dark:text-slate-400">
+              {displayedSpan}
             </span>
           )}
         </div>
@@ -198,13 +232,13 @@ export default function SalesOverviewChart({ orders = [] }) {
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`Monthly sales overview line chart for ${dateRangeLabel}`}
+          aria-label={`Sales overview line chart for ${displayedSpan}`}
           className="w-full h-auto select-none"
         >
           <defs>
             <linearGradient id="shoporaSalesGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#6366F1" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#6366F1" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -230,27 +264,28 @@ export default function SalesOverviewChart({ orders = [] }) {
             </g>
           ))}
 
-          {/* Connected Line + Area Fill (only when 3+ months exist) */}
-          {!isSparse && (
+          {/* Connected Smooth Line + Area Fill when 2+ genuine data points exist */}
+          {hasLine && (
             <>
               <path d={areaPath} fill="url(#shoporaSalesGrad)" />
               <path
                 d={linePath}
                 fill="none"
                 stroke="#4F46E5"
-                strokeWidth="2.5"
+                strokeWidth="2.75"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </>
           )}
 
-          {/* Data Points (discrete for < 3 months, connected for 3+ months) */}
+          {/* Data Points & Highlighted Labels */}
           {points.map((p, idx) => {
             const isActive = activeIndex === idx;
+            const showLabel = isActive || points.length <= 5 || idx === peakIndex;
             return (
               <g key={p.sortKey}>
-                {isSparse && (
+                {!hasLine && (
                   <line
                     x1={p.x}
                     y1={p.y + 6}
@@ -277,21 +312,32 @@ export default function SalesOverviewChart({ orders = [] }) {
                   onBlur={() => setActiveIndex(null)}
                   className="cursor-pointer transition-all focus:outline-none"
                 />
-                {(isSparse || isActive) && (
-                  <text
-                    x={p.x}
-                    y={p.y - 12}
-                    textAnchor="middle"
-                    className="fill-gray-700 dark:fill-slate-200 text-[11px] font-semibold"
-                  >
-                    {formatINR(p.revenue)}
-                  </text>
+                {showLabel && (
+                  <g>
+                    <rect
+                      x={p.x - 34}
+                      y={p.y - 28}
+                      width={68}
+                      height={18}
+                      rx={5}
+                      className="fill-indigo-50 dark:fill-indigo-950/90 stroke-indigo-200 dark:stroke-indigo-800"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={p.x}
+                      y={p.y - 16}
+                      textAnchor="middle"
+                      className="fill-indigo-700 dark:fill-indigo-300 text-[10.5px] font-semibold"
+                    >
+                      {formatINR(p.revenue)}
+                    </text>
+                  </g>
                 )}
                 <text
                   x={p.x}
                   y={height - 10}
                   textAnchor="middle"
-                  className="fill-gray-500 dark:fill-slate-400 text-[11.5px] font-medium"
+                  className="fill-gray-500 dark:fill-slate-400 text-[11px] font-medium"
                 >
                   {p.label}
                 </text>
@@ -301,18 +347,18 @@ export default function SalesOverviewChart({ orders = [] }) {
         </svg>
       </div>
 
-      {isSparse && (
+      {!hasLine && (
         <p className="text-[12.5px] text-gray-500 dark:text-slate-400 mt-2">
-          Only {series.length} {series.length === 1 ? 'month' : 'months'} of data in this range. A connecting trend line will appear once there are 3 or more.
+          Only 1 order date in this period. Add more orders or widen the range to plot a connecting trend line.
         </p>
       )}
 
       {/* Screen-reader accessible data summary */}
       <table className="sr-only">
-        <caption>Monthly Sales Overview</caption>
+        <caption>Sales Overview</caption>
         <thead>
           <tr>
-            <th>Month</th>
+            <th>Period</th>
             <th>Orders</th>
             <th>Revenue</th>
           </tr>

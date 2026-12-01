@@ -16,6 +16,7 @@ import {
   Moon,
   ExternalLink,
   LogOut,
+  Calendar,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
@@ -67,13 +68,66 @@ const STATUS_BADGE_MAP = {
   Cancelled: 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300',
 };
 
-function isOrderWithinRange(dateStr, days) {
-  if (days === null) return true;
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return false;
+function parseLocalDateStart(yyyyMmDd) {
+  const [y, m, d] = String(yyyyMmDd || '').split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+function parseLocalDateEnd(yyyyMmDd) {
+  const [y, m, d] = String(yyyyMmDd || '').split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d, 23, 59, 59, 999);
+}
+
+function formatInputDate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatDisplayDate(yyyyMmDdOrDate) {
+  const d =
+    yyyyMmDdOrDate instanceof Date
+      ? yyyyMmDdOrDate
+      : parseLocalDateStart(yyyyMmDdOrDate);
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+}
+
+function getPresetBounds(days) {
   const now = new Date();
-  const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-  return parsed >= cutoff;
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1), 0, 0, 0, 0);
+  return { start, end };
+}
+
+function filterOrdersByDateRange(orders, { mode, customRange }) {
+  if (mode === 'all') return orders;
+
+  let start = null;
+  let end = null;
+
+  if (mode === 'custom' && customRange?.start && customRange?.end) {
+    start = parseLocalDateStart(customRange.start);
+    end = parseLocalDateEnd(customRange.end);
+  } else {
+    const preset = DATE_RANGES.find((r) => r.id === mode);
+    if (preset?.days) {
+      const bounds = getPresetBounds(preset.days);
+      start = bounds.start;
+      end = bounds.end;
+    }
+  }
+
+  if (!start || !end) return orders;
+
+  return orders.filter((order) => {
+    const parsed = new Date(order.date);
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed >= start && parsed <= end;
+  });
 }
 
 function getUrgencyLevel(product) {
@@ -163,12 +217,18 @@ export default function AdminDashboardPage() {
   const { currentUser, orders, allUsers, darkMode, toggleDarkMode, logout } = useStore();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dateRange, setDateRange] = useState('all');
+  const [customRange, setCustomRange] = useState(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [draftStart, setDraftStart] = useState(() => formatInputDate(getPresetBounds(30).start));
+  const [draftEnd, setDraftEnd] = useState(() => formatInputDate(new Date()));
+  const [dateError, setDateError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const searchRef = useRef(null);
   const profileRef = useRef(null);
+  const calendarRef = useRef(null);
 
   const adminInitials = getInitials(currentUser?.name);
 
@@ -181,11 +241,15 @@ export default function AdminDashboardPage() {
         setSearchQuery('');
         setNotifOpen(false);
         setProfileOpen(false);
+        setCalendarOpen(false);
       }
     }
     function handleMouseDown(e) {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileOpen(false);
+      }
+      if (calendarRef.current && !calendarRef.current.contains(e.target)) {
+        setCalendarOpen(false);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
@@ -213,11 +277,68 @@ export default function AdminDashboardPage() {
     return Math.round((lowStockProducts.length / products.length) * 100);
   }, [lowStockProducts.length, products.length]);
 
-  const activeRangeObj = DATE_RANGES.find((r) => r.id === dateRange) || DATE_RANGES[3];
+  const activeRangeObj = DATE_RANGES.find((r) => r.id === dateRange) || null;
+
+  const activeRangeDays = useMemo(() => {
+    if (dateRange === 'custom' && customRange?.start && customRange?.end) {
+      const s = parseLocalDateStart(customRange.start);
+      const e = parseLocalDateStart(customRange.end);
+      if (s && e) {
+        return Math.max(1, Math.round((e - s) / (24 * 60 * 60 * 1000)) + 1);
+      }
+    }
+    return activeRangeObj?.days ?? null;
+  }, [dateRange, customRange, activeRangeObj]);
+
+  const activeRangeLabel = useMemo(() => {
+    if (dateRange === 'custom' && customRange?.start && customRange?.end) {
+      return `${formatDisplayDate(customRange.start)} – ${formatDisplayDate(customRange.end)}`;
+    }
+    if (activeRangeObj?.days) {
+      const { start, end } = getPresetBounds(activeRangeObj.days);
+      return `${activeRangeObj.description} (${formatDisplayDate(start)} – ${formatDisplayDate(end)})`;
+    }
+    return 'All time';
+  }, [dateRange, customRange, activeRangeObj]);
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => isOrderWithinRange(o.date, activeRangeObj.days));
-  }, [orders, activeRangeObj.days]);
+    return filterOrdersByDateRange(orders, { mode: dateRange, customRange });
+  }, [orders, dateRange, customRange]);
+
+  function handleSelectPreset(presetId) {
+    setDateRange(presetId);
+    setDateError('');
+    setCalendarOpen(false);
+    const preset = DATE_RANGES.find((r) => r.id === presetId);
+    if (preset?.days) {
+      const { start, end } = getPresetBounds(preset.days);
+      setDraftStart(formatInputDate(start));
+      setDraftEnd(formatInputDate(end));
+    }
+  }
+
+  function handleApplyCustomRange(e) {
+    e.preventDefault();
+    if (!draftStart || !draftEnd) {
+      setDateError('Please select both a start date and an end date.');
+      return;
+    }
+    if (draftEnd < draftStart) {
+      setDateError('End date cannot be earlier than start date.');
+      return;
+    }
+    setDateError('');
+    setCustomRange({ start: draftStart, end: draftEnd });
+    setDateRange('custom');
+    setCalendarOpen(false);
+  }
+
+  function handleResetDateRange() {
+    setDateError('');
+    setCustomRange(null);
+    setDateRange('all');
+    setCalendarOpen(false);
+  }
 
   const metrics = useMemo(() => {
     const nonCancelled = filteredOrders.filter((o) => o.status !== 'Cancelled');
@@ -608,7 +729,7 @@ export default function AdminDashboardPage() {
                       onClick={() => {
                         setProfileOpen(false);
                         logout();
-                        navigate('/login');
+                        navigate('/admin/login');
                       }}
                       className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition focus-visible:outline-2 focus-visible:outline-indigo-500"
                     >
@@ -632,35 +753,133 @@ export default function AdminDashboardPage() {
               </h1>
               <p className="text-[13px] text-[#6B7280] dark:text-slate-400 mt-1">
                 {activeTab === 'dashboard'
-                  ? `Welcome back, Admin. Showing ${activeRangeObj.description.toLowerCase()} data.`
-                  : `Viewing ${activeNav.label.toLowerCase()} from Shopora mock catalog & store state.`}
+                  ? `Welcome back, Admin. Showing: ${activeRangeLabel}.`
+                  : `Viewing ${activeNav.label.toLowerCase()} (${activeRangeLabel}).`}
               </p>
             </div>
 
             {(activeTab === 'dashboard' || activeTab === 'orders' || activeTab === 'analytics') && (
-              <div
-                role="group"
-                aria-label="Date range filter"
-                className="inline-flex bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-[10px] p-0.5 gap-0.5 self-start sm:self-auto"
-              >
-                {DATE_RANGES.map((r) => {
-                  const active = dateRange === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setDateRange(r.id)}
-                      aria-pressed={active}
-                      className={`px-3.5 py-1.5 rounded-[7px] text-xs font-medium min-h-[32px] transition focus-visible:outline-2 focus-visible:outline-indigo-500 ${
-                        active
-                          ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 font-semibold'
-                          : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white'
-                      }`}
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Custom Date-Range Calendar Picker */}
+                <div className="relative" ref={calendarRef}>
+                  <button
+                    type="button"
+                    onClick={() => setCalendarOpen((prev) => !prev)}
+                    aria-label="Custom date range"
+                    aria-expanded={calendarOpen}
+                    className={`inline-flex items-center gap-2 h-9 px-3 rounded-[10px] border text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-indigo-500 ${
+                      dateRange === 'custom'
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 font-semibold'
+                        : 'border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Calendar size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                    <span>
+                      {dateRange === 'custom' && customRange
+                        ? `${formatDisplayDate(customRange.start)} – ${formatDisplayDate(customRange.end)}`
+                        : 'Custom range'}
+                    </span>
+                  </button>
+
+                  {calendarOpen && (
+                    <form
+                      onSubmit={handleApplyCustomRange}
+                      noValidate
+                      aria-label="Select custom date range"
+                      className="absolute left-0 sm:left-auto sm:right-0 top-11 z-30 w-72 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg p-4 space-y-3"
                     >
-                      {r.label}
-                    </button>
-                  );
-                })}
+                      <div className="text-xs font-semibold text-gray-900 dark:text-white">
+                        Custom Date Range
+                      </div>
+                      <div className="grid grid-cols-1 gap-2.5">
+                        <div>
+                          <label
+                            htmlFor="admin-date-start"
+                            className="block text-[11px] font-medium text-gray-600 dark:text-slate-300 mb-1"
+                          >
+                            Start date
+                          </label>
+                          <input
+                            id="admin-date-start"
+                            type="date"
+                            value={draftStart}
+                            onChange={(e) => {
+                              setDraftStart(e.target.value);
+                              if (dateError) setDateError('');
+                            }}
+                            className="w-full h-9 px-2.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="admin-date-end"
+                            className="block text-[11px] font-medium text-gray-600 dark:text-slate-300 mb-1"
+                          >
+                            End date
+                          </label>
+                          <input
+                            id="admin-date-end"
+                            type="date"
+                            value={draftEnd}
+                            onChange={(e) => {
+                              setDraftEnd(e.target.value);
+                              if (dateError) setDateError('');
+                            }}
+                            className="w-full h-9 px-2.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      {dateError && (
+                        <p role="alert" className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                          {dateError}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleResetDateRange}
+                          className="h-8 px-3 rounded-lg border border-gray-300 dark:border-slate-700 text-xs font-semibold text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+                        >
+                          Clear / Reset
+                        </button>
+                        <button
+                          type="submit"
+                          className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+
+                {/* Quick Presets */}
+                <div
+                  role="group"
+                  aria-label="Date range filter"
+                  className="inline-flex bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-[10px] p-0.5 gap-0.5"
+                >
+                  {DATE_RANGES.map((r) => {
+                    const active = dateRange === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => handleSelectPreset(r.id)}
+                        aria-pressed={active}
+                        className={`px-3 py-1.5 rounded-[7px] text-xs font-medium min-h-[32px] transition focus-visible:outline-2 focus-visible:outline-indigo-500 ${
+                          active
+                            ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 font-semibold'
+                            : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -752,7 +971,11 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 {/* Left Column */}
                 <div className="lg:col-span-7 flex flex-col gap-5">
-                  <SalesOverviewChart orders={filteredOrders} />
+                  <SalesOverviewChart
+                    orders={filteredOrders}
+                    rangeLabel={activeRangeLabel}
+                    rangeDays={activeRangeDays}
+                  />
 
                   {/* Recent Orders Panel (Single Panel) */}
                   <section
@@ -1185,7 +1408,11 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
               </div>
-              <SalesOverviewChart orders={filteredOrders} />
+              <SalesOverviewChart
+                orders={filteredOrders}
+                rangeLabel={activeRangeLabel}
+                rangeDays={activeRangeDays}
+              />
             </div>
           )}
         </main>

@@ -187,7 +187,8 @@ export function StoreProvider({ children }) {
   );
 
   const authenticateUser = useCallback(
-    async (email, password) => {
+    async (email, password, options = {}) => {
+      const { requiredRole } = options;
       const normalizedEmail = String(email || '').trim().toLowerCase();
       if (!normalizedEmail || !password) {
         return {
@@ -196,14 +197,32 @@ export function StoreProvider({ children }) {
         };
       }
 
+      const checkRoleAndFinish = (userObj) => {
+        const safeUser = sanitizeUser(userObj);
+        if (requiredRole === 'customer' && safeUser.role === 'admin') {
+          return {
+            ok: false,
+            roleMismatch: true,
+            error: 'This is an administrator account. Please sign in through the Admin Console.',
+          };
+        }
+        if (requiredRole === 'admin' && safeUser.role !== 'admin') {
+          return {
+            ok: false,
+            roleMismatch: true,
+            error: 'Access denied. Only administrator accounts can sign in to the Admin Console.',
+          };
+        }
+        setCurrentUser(safeUser);
+        return { ok: true, user: safeUser };
+      };
+
       // 1. Preserve static demo account behavior
       const demoUser = mockUsers.find(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
       if (demoUser) {
-        const safeUser = sanitizeUser(demoUser);
-        setCurrentUser(safeUser);
-        return { ok: true, user: safeUser };
+        return checkRoleAndFinish(demoUser);
       }
 
       // 2. Authenticate registered mock users via salted PBKDF2 hash
@@ -239,9 +258,7 @@ export function StoreProvider({ children }) {
         };
       }
 
-      const safeUser = sanitizeUser(regUser);
-      setCurrentUser(safeUser);
-      return { ok: true, user: safeUser };
+      return checkRoleAndFinish(regUser);
     },
     [registeredUsers]
   );

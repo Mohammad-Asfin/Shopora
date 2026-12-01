@@ -14,6 +14,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AddressBookPage from './pages/AddressBookPage';
 import AdminDashboardPage, { AdminAccessDenied } from './pages/AdminDashboardPage';
+import AdminLoginPage from './pages/AdminLoginPage';
 
 /**
  * Root application shell.
@@ -25,7 +26,9 @@ import AdminDashboardPage, { AdminAccessDenied } from './pages/AdminDashboardPag
 export default function App() {
   const location = useLocation();
   const { currentUser } = useStore();
-  const isAdminShell = location.pathname === '/admin' && currentUser?.role === 'admin';
+  const isAdminShell =
+    (location.pathname === '/admin' && currentUser?.role === 'admin') ||
+    location.pathname === '/admin/login';
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col">
@@ -42,6 +45,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/account" element={<AccountRoute />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminGuard />} />
         <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
       </Routes>
@@ -52,7 +56,7 @@ export default function App() {
 function AdminGuard() {
   const { currentUser } = useStore();
   if (!currentUser) {
-    return <Navigate to="/login" replace state={{ from: '/admin' }} />;
+    return <Navigate to="/admin/login" replace state={{ from: '/admin' }} />;
   }
   if (currentUser.role !== 'admin') {
     return <AdminAccessDenied user={currentUser} />;

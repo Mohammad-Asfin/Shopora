@@ -98,7 +98,9 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await authenticateUser(email.trim(), password);
+      const result = await authenticateUser(email.trim(), password, {
+        requiredRole: 'customer',
+      });
 
       if (!result.ok) {
         setIsSubmitting(false);
@@ -170,19 +172,31 @@ export default function LoginPage() {
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-3">
-                    <Link
-                      to="/"
-                      className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                    >
-                      Continue Shopping
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
-                    <Link
-                      to="/orders"
-                      className="inline-flex items-center justify-center border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 text-sm font-semibold py-2.5 px-4 rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                    >
-                      My Orders
-                    </Link>
+                    {currentUser.role === 'admin' ? (
+                      <Link
+                        to="/admin"
+                        className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                      >
+                        Go to Admin Console
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <>
+                        <Link
+                          to="/"
+                          className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                        >
+                          Continue Shopping
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </Link>
+                        <Link
+                          to="/orders"
+                          className="inline-flex items-center justify-center border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 text-sm font-semibold py-2.5 px-4 rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+                        >
+                          My Orders
+                        </Link>
+                      </>
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
@@ -382,16 +396,27 @@ export default function LoginPage() {
                     </button>
                   </form>
 
-                  {/* Create Account Link */}
-                  <p className="mt-5 text-center text-xs text-gray-500 dark:text-slate-400">
-                    Don&apos;t have an account?{' '}
-                    <Link
-                      to="/register"
-                      className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
-                    >
-                      Create Account
-                    </Link>
-                  </p>
+                  {/* Create Account & Admin Console Links */}
+                  <div className="mt-5 space-y-2 text-center text-xs text-gray-500 dark:text-slate-400">
+                    <p>
+                      Don&apos;t have an account?{' '}
+                      <Link
+                        to="/register"
+                        className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
+                      >
+                        Create Account
+                      </Link>
+                    </p>
+                    <p>
+                      Admin?{' '}
+                      <Link
+                        to="/admin/login"
+                        className="font-semibold text-gray-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
+                      >
+                        Sign in to Admin Console
+                      </Link>
+                    </p>
+                  </div>
                 </>
               )}
             </div>
