@@ -1,5 +1,6 @@
 import React from 'react';
-import { Routes, Route, useSearchParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { useStore } from './context/StoreContext';
 import Navbar from './components/layout/Navbar';
 import HomePage from './pages/HomePage';
 import ProductListingPage from './pages/ProductListingPage';
@@ -12,14 +13,14 @@ import WishlistPage from './pages/WishlistPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AddressBookPage from './pages/AddressBookPage';
+import AdminDashboardPage, { AdminAccessDenied } from './pages/AdminDashboardPage';
 
 /**
  * Root application shell.
  * HomePage (Step 2), ProductListingPage (Step 3), ProductDetailsPage (Step 4),
  * CartPage (Step 5), CheckoutPage (Step 6), OrderSuccessPage (Step 7),
  * MyOrdersPage (Step 8), WishlistPage (Step 9), LoginPage (Step 11),
- * RegisterPage (Step 12), and AddressBookPage (Step 13) are implemented.
- * Remaining routes are stubs — they will be fleshed out in later steps.
+ * RegisterPage (Step 12), AddressBookPage (Step 13), and AdminDashboardPage (Step 14) are implemented.
  */
 export default function App() {
   return (
@@ -37,10 +38,22 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/account" element={<AccountRoute />} />
+        <Route path="/admin" element={<AdminGuard />} />
         <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
       </Routes>
     </div>
   );
+}
+
+function AdminGuard() {
+  const { currentUser } = useStore();
+  if (!currentUser) {
+    return <Navigate to="/login" replace state={{ from: '/admin' }} />;
+  }
+  if (currentUser.role !== 'admin') {
+    return <AdminAccessDenied user={currentUser} />;
+  }
+  return <AdminDashboardPage />;
 }
 
 function AccountRoute() {

@@ -360,8 +360,9 @@ export default function Navbar() {
               {/* Admin Dashboard (only if admin) */}
               {currentUser?.role === 'admin' && (
                 <Link
-                  to="/account"
+                  to="/admin"
                   onClick={closeDrawer}
+                  aria-current={location.pathname === '/admin' ? 'page' : undefined}
                   className="flex items-center gap-3 px-5 py-3 text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
                 >
                   <LayoutDashboard size={17} className="text-indigo-500 shrink-0" />
