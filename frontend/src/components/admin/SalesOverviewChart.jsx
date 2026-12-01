@@ -52,8 +52,31 @@ function computeNiceScale(maxValue) {
 }
 
 /**
- * Responsive, accessible inline SVG chart for "Sales Overview".
- * Uses bars when fewer than 3 months of data exist, and a trend line when 3+ months exist.
+ * Builds a smooth cubic Bezier SVG path clamped within [minY, maxY].
+ */
+function buildSmoothLinePath(points, minY, maxY) {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  const clamp = (v) => Math.max(minY, Math.min(maxY, v));
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i === 0 ? i : i - 1];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clamp(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clamp(p2.y - (p3.y - p1.y) / 6);
+    d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+
+/**
+ * Responsive, accessible inline SVG line chart for "Sales overview".
+ * Shows discrete points when < 3 months of data exist, and connects points
+ * with a smooth indigo line + subtle area fill when 3+ months exist.
  */
 export default function SalesOverviewChart({ orders = [] }) {
   const [activeIndex, setActiveIndex] = useState(null);
@@ -103,18 +126,19 @@ export default function SalesOverviewChart({ orders = [] }) {
   const width = 580;
   const height = 220;
   const padLeft = 56;
-  const padRight = 24;
-  const padTop = 24;
+  const padRight = 28;
+  const padTop = 26;
   const padBottom = 36;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
+  const baselineY = padTop + plotH;
 
   const maxRev = Math.max(...series.map((d) => d.revenue), 1);
   const { niceMax, ticks } = computeNiceScale(maxRev);
 
   const yTicks = ticks.map((value) => ({
     value,
-    y: padTop + plotH - (value / niceMax) * plotH,
+    y: baselineY - (value / niceMax) * plotH,
   }));
 
   const isSparse = series.length < 3;
@@ -127,18 +151,17 @@ export default function SalesOverviewChart({ orders = [] }) {
     const x = isSparse
       ? padLeft + ((idx + 0.5) / series.length) * plotW
       : padLeft + (idx / (series.length - 1)) * plotW;
-    const y = padTop + plotH - (d.revenue / niceMax) * plotH;
+    const y = baselineY - (d.revenue / niceMax) * plotH;
     return { ...d, x, y };
   });
 
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const linePath = !isSparse ? buildSmoothLinePath(points, padTop, baselineY) : '';
   const areaPath =
-    !isSparse
-      ? `${linePath} L ${points[points.length - 1].x} ${padTop + plotH} L ${points[0].x} ${padTop + plotH} Z`
+    !isSparse && points.length >= 3
+      ? `${linePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
       : '';
 
   const hovered = activeIndex !== null ? points[activeIndex] : null;
-  const barWidth = Math.min(96, Math.max(48, plotW / (series.length * 2.2)));
 
   return (
     <section
@@ -175,13 +198,13 @@ export default function SalesOverviewChart({ orders = [] }) {
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`Monthly sales overview ${isSparse ? 'bar' : 'trend'} chart for ${dateRangeLabel}`}
+          aria-label={`Monthly sales overview line chart for ${dateRangeLabel}`}
           className="w-full h-auto select-none"
         >
           <defs>
             <linearGradient id="shoporaSalesGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -207,60 +230,8 @@ export default function SalesOverviewChart({ orders = [] }) {
             </g>
           ))}
 
-          {isSparse ? (
-            /* Discrete Bars when < 3 months of data */
-            points.map((p, idx) => {
-              const barH = Math.max(4, padTop + plotH - p.y);
-              const barX = p.x - barWidth / 2;
-              const isActive = activeIndex === idx;
-              const fill =
-                idx === points.length - 1
-                  ? isActive
-                    ? '#4338CA'
-                    : '#4F46E5'
-                  : isActive
-                    ? '#818CF8'
-                    : '#A5B4FC';
-
-              return (
-                <g key={p.sortKey}>
-                  <rect
-                    x={barX}
-                    y={p.y}
-                    width={barWidth}
-                    height={barH}
-                    rx={6}
-                    fill={fill}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${p.label}: ${formatINR(p.revenue)} from ${p.count} orders`}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onMouseLeave={() => setActiveIndex(null)}
-                    onFocus={() => setActiveIndex(idx)}
-                    onBlur={() => setActiveIndex(null)}
-                    className="cursor-pointer transition-colors focus:outline-none"
-                  />
-                  <text
-                    x={p.x}
-                    y={p.y - 7}
-                    textAnchor="middle"
-                    className="fill-gray-700 dark:fill-slate-200 text-[11.5px] font-semibold"
-                  >
-                    {formatINR(p.revenue)}
-                  </text>
-                  <text
-                    x={p.x}
-                    y={height - 10}
-                    textAnchor="middle"
-                    className="fill-gray-500 dark:fill-slate-400 text-[11.5px] font-medium"
-                  >
-                    {p.label}
-                  </text>
-                </g>
-              );
-            })
-          ) : (
-            /* Line + Area Chart when 3+ months of data exist */
+          {/* Connected Line + Area Fill (only when 3+ months exist) */}
+          {!isSparse && (
             <>
               <path d={areaPath} fill="url(#shoporaSalesGrad)" />
               <path
@@ -271,45 +242,68 @@ export default function SalesOverviewChart({ orders = [] }) {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {points.map((p, idx) => {
-                const isActive = activeIndex === idx;
-                return (
-                  <g key={p.sortKey}>
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isActive ? 6 : 4.5}
-                      fill="#4F46E5"
-                      stroke="#FFFFFF"
-                      strokeWidth="2"
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`${p.label}: ${formatINR(p.revenue)} from ${p.count} orders`}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onMouseLeave={() => setActiveIndex(null)}
-                      onFocus={() => setActiveIndex(idx)}
-                      onBlur={() => setActiveIndex(null)}
-                      className="cursor-pointer focus:outline-none"
-                    />
-                    <text
-                      x={p.x}
-                      y={height - 10}
-                      textAnchor="middle"
-                      className="fill-gray-500 dark:fill-slate-400 text-[11px] font-medium"
-                    >
-                      {p.label}
-                    </text>
-                  </g>
-                );
-              })}
             </>
           )}
+
+          {/* Data Points (discrete for < 3 months, connected for 3+ months) */}
+          {points.map((p, idx) => {
+            const isActive = activeIndex === idx;
+            return (
+              <g key={p.sortKey}>
+                {isSparse && (
+                  <line
+                    x1={p.x}
+                    y1={p.y + 6}
+                    x2={p.x}
+                    y2={baselineY}
+                    stroke="currentColor"
+                    strokeDasharray="3 3"
+                    className="text-indigo-200 dark:text-indigo-900"
+                  />
+                )}
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isActive ? 7 : 5.5}
+                  fill={isActive ? '#4338CA' : '#4F46E5'}
+                  stroke="#FFFFFF"
+                  strokeWidth="2.2"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${p.label}: ${formatINR(p.revenue)} from ${p.count} orders`}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onMouseLeave={() => setActiveIndex(null)}
+                  onFocus={() => setActiveIndex(idx)}
+                  onBlur={() => setActiveIndex(null)}
+                  className="cursor-pointer transition-all focus:outline-none"
+                />
+                {(isSparse || isActive) && (
+                  <text
+                    x={p.x}
+                    y={p.y - 12}
+                    textAnchor="middle"
+                    className="fill-gray-700 dark:fill-slate-200 text-[11px] font-semibold"
+                  >
+                    {formatINR(p.revenue)}
+                  </text>
+                )}
+                <text
+                  x={p.x}
+                  y={height - 10}
+                  textAnchor="middle"
+                  className="fill-gray-500 dark:fill-slate-400 text-[11.5px] font-medium"
+                >
+                  {p.label}
+                </text>
+              </g>
+            );
+          })}
         </svg>
       </div>
 
       {isSparse && (
         <p className="text-[12.5px] text-gray-500 dark:text-slate-400 mt-2">
-          Only {series.length} {series.length === 1 ? 'month' : 'months'} of data in this range. A trend line will appear once there are 3 or more.
+          Only {series.length} {series.length === 1 ? 'month' : 'months'} of data in this range. A connecting trend line will appear once there are 3 or more.
         </p>
       )}
 

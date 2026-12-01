@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -15,6 +15,7 @@ import {
   Sun,
   Moon,
   ExternalLink,
+  LogOut,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
@@ -147,14 +148,29 @@ export function AdminAccessDenied({ user }) {
  * Admin Dashboard Page — Step 14.1 refined layout matching the 1440px Admin Dashboard reference.
  * Uses only real mock data from mockDataService and StoreContext without fabricated trends.
  */
+function getInitials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'AD';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function AdminDashboardPage() {
-  const { currentUser, orders, allUsers, darkMode, toggleDarkMode } = useStore();
+  const navigate = useNavigate();
+  const { currentUser, orders, allUsers, darkMode, toggleDarkMode, logout } = useStore();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dateRange, setDateRange] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const searchRef = useRef(null);
+  const profileRef = useRef(null);
+
+  const adminInitials = getInitials(currentUser?.name);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -164,10 +180,20 @@ export default function AdminDashboardPage() {
       } else if (e.key === 'Escape') {
         setSearchQuery('');
         setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    }
+    function handleMouseDown(e) {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleMouseDown);
+    };
   }, []);
 
   const products = useMemo(() => getProducts(), []);
@@ -251,22 +277,29 @@ export default function AdminDashboardPage() {
         className="hidden lg:flex lg:w-60 bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 flex-col justify-between shrink-0 border-r border-gray-200 dark:border-slate-800"
       >
         <div>
-          {/* 64px Brand Header Cell aligned with Top Bar */}
-          <div className="h-16 flex items-center gap-2.5 px-5 border-b border-gray-200 dark:border-slate-800">
-            <img
-              src="/images/brand/shopora-mark.svg"
-              alt=""
-              aria-hidden="true"
-              className="w-8 h-8 shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="text-[16px] font-bold text-gray-900 dark:text-white leading-tight tracking-tight">
-                Shopora
+          {/* 64px Clickable Brand Header Cell aligned with Top Bar */}
+          <div className="h-16 flex items-center px-3.5 border-b border-gray-200 dark:border-slate-800">
+            <Link
+              to="/admin"
+              onClick={() => setActiveTab('dashboard')}
+              aria-label="Shopora Admin console — return to Dashboard"
+              className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800/70 transition focus-visible:outline-2 focus-visible:outline-indigo-500 w-full"
+            >
+              <img
+                src="/images/brand/shopora-mark.svg"
+                alt=""
+                aria-hidden="true"
+                className="w-8 h-8 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[16px] font-bold text-gray-900 dark:text-white leading-tight tracking-tight">
+                  Shopora
+                </div>
+                <div className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 leading-tight">
+                  Admin console
+                </div>
               </div>
-              <div className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 leading-tight">
-                Admin console
-              </div>
-            </div>
+            </Link>
           </div>
 
           <nav className="p-3.5 space-y-1">
@@ -319,7 +352,7 @@ export default function AdminDashboardPage() {
             aria-hidden="true"
             className="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0"
           >
-            AS
+            {adminInitials}
           </span>
           <div className="flex-1 min-w-0">
             <div className="text-[13px] font-semibold text-gray-900 dark:text-white truncate">
@@ -345,13 +378,18 @@ export default function AdminDashboardPage() {
         {/* Mobile / Tablet Compact Header & Section Switcher */}
         <div className="lg:hidden bg-white dark:bg-slate-900 text-gray-800 dark:text-slate-200 px-3 py-3 border-b border-gray-200 dark:border-slate-800 space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
+            <Link
+              to="/admin"
+              onClick={() => setActiveTab('dashboard')}
+              aria-label="Shopora Admin console — return to Dashboard"
+              className="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition focus-visible:outline-2 focus-visible:outline-indigo-500"
+            >
               <img src="/images/brand/shopora-mark.svg" alt="" aria-hidden="true" className="w-7 h-7" />
               <div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white leading-none">Shopora</div>
                 <div className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">Admin console</div>
               </div>
-            </div>
+            </Link>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -519,13 +557,68 @@ export default function AdminDashboardPage() {
               )}
             </div>
 
-            <span
-              aria-hidden="true"
-              title={currentUser?.name || 'Admin Shopora'}
-              className="w-10 h-10 rounded-full bg-indigo-600 text-white text-[13px] font-semibold flex items-center justify-center shrink-0 select-none"
-            >
-              AS
-            </span>
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen((prev) => !prev);
+                  setNotifOpen(false);
+                }}
+                aria-label="Admin profile menu"
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
+                className="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[13px] font-semibold flex items-center justify-center shrink-0 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+              >
+                {adminInitials}
+              </button>
+
+              {profileOpen && (
+                <div
+                  role="menu"
+                  aria-label="Admin profile details"
+                  className="absolute right-0 top-12 z-30 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg py-3 px-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="w-9 h-9 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0"
+                    >
+                      {adminInitials}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                        {currentUser?.name || 'Admin'}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-slate-400 truncate">
+                        {currentUser?.email || ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                      {currentUser?.role === 'admin' ? 'Administrator' : currentUser?.role || 'User'}
+                    </span>
+                  </div>
+
+                  <div className="border-t border-gray-100 dark:border-slate-800 pt-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                        navigate('/login');
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition focus-visible:outline-2 focus-visible:outline-indigo-500"
+                    >
+                      <LogOut size={14} aria-hidden="true" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
