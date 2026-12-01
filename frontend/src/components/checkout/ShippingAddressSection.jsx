@@ -1,32 +1,9 @@
 import React, { useState } from 'react';
 import { MapPin, Plus, Pencil, Check, Truck } from 'lucide-react';
 import { formatINR, STANDARD_DELIVERY_FEE, EXPRESS_DELIVERY_FEE } from '../../utils/pricing';
+import { INITIAL_ADDRESS_FORM, validateAddressForm } from '../../utils/addressValidation';
 
-const INITIAL_FORM = {
-  label: 'Home',
-  fullName: '',
-  phone: '',
-  address: '',
-  city: '',
-  state: '',
-  postalCode: '',
-};
-
-function validateAddressForm(values) {
-  const errors = {};
-  if (!values.fullName.trim()) errors.fullName = 'Recipient name is required.';
-  const cleanPhone = values.phone.replace(/[\s-]/g, '');
-  if (!/^(?:\+91)?[6-9]\d{9}$/.test(cleanPhone)) {
-    errors.phone = 'Enter a valid 10-digit Indian mobile number.';
-  }
-  if (!values.address.trim()) errors.address = 'Street address is required.';
-  if (!values.city.trim()) errors.city = 'City is required.';
-  if (!values.state.trim()) errors.state = 'State is required.';
-  if (!/^[1-9]\d{5}$/.test(values.postalCode.trim())) {
-    errors.postalCode = 'Enter a valid 6-digit Indian PIN code.';
-  }
-  return errors;
-}
+const INITIAL_FORM = INITIAL_ADDRESS_FORM;
 
 /**
  * ShippingAddressSection – Screen 5 left column:

@@ -72,7 +72,7 @@ export default function CheckoutPage() {
     [resolvedItems, activeCoupon, deliveryMethod]
   );
 
-  const selectedAddr = addresses.find((a) => a.id === selectedAddressId);
+  const selectedAddr = addresses.find((a) => a.id === selectedAddressId) || defaultAddr;
   const selectedPay = MOCK_PAYMENT_METHODS.find((m) => m.id === paymentMethod);
   const canPlaceOrder =
     resolvedItems.length > 0 &&

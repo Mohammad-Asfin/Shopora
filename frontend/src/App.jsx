@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useSearchParams } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import HomePage from './pages/HomePage';
 import ProductListingPage from './pages/ProductListingPage';
@@ -11,13 +11,14 @@ import MyOrdersPage from './pages/MyOrdersPage';
 import WishlistPage from './pages/WishlistPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import AddressBookPage from './pages/AddressBookPage';
 
 /**
  * Root application shell.
  * HomePage (Step 2), ProductListingPage (Step 3), ProductDetailsPage (Step 4),
  * CartPage (Step 5), CheckoutPage (Step 6), OrderSuccessPage (Step 7),
  * MyOrdersPage (Step 8), WishlistPage (Step 9), LoginPage (Step 11),
- * and RegisterPage (Step 12) are implemented.
+ * RegisterPage (Step 12), and AddressBookPage (Step 13) are implemented.
  * Remaining routes are stubs — they will be fleshed out in later steps.
  */
 export default function App() {
@@ -35,12 +36,19 @@ export default function App() {
         <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        {/* Placeholder routes – implemented in subsequent steps */}
-        <Route path="/account" element={<PlaceholderPage title="My Account" />} />
+        <Route path="/account" element={<AccountRoute />} />
         <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
       </Routes>
     </div>
   );
+}
+
+function AccountRoute() {
+  const [searchParams] = useSearchParams();
+  if (searchParams.get('tab') === 'addresses') {
+    return <AddressBookPage />;
+  }
+  return <PlaceholderPage title="My Account" />;
 }
 
 function PlaceholderPage({ title }) {

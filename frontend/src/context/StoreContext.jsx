@@ -305,15 +305,57 @@ export function StoreProvider({ children }) {
       ...addr,
       id: `addr-${Date.now()}`,
       isCustom: true,
+      isDefault: Boolean(addr?.isDefault),
     };
-    setAddresses((prev) => [...prev, newAddr]);
+    setAddresses((prev) => {
+      const shouldBeDefault = prev.length === 0 || Boolean(addr?.isDefault);
+      const created = { ...newAddr, isDefault: shouldBeDefault };
+      if (shouldBeDefault) {
+        return [...prev.map((a) => ({ ...a, isDefault: false })), created];
+      }
+      return [...prev, created];
+    });
     return newAddr;
   }, []);
 
   const updateAddress = useCallback((id, updates) => {
-    setAddresses((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, ...updates } : a))
-    );
+    setAddresses((prev) => {
+      const exists = prev.some((a) => a.id === id);
+      if (!exists) return prev;
+
+      if (updates?.isDefault === true) {
+        return prev.map((a) =>
+          a.id === id
+            ? { ...a, ...updates, isDefault: true }
+            : { ...a, isDefault: false }
+        );
+      }
+
+      const next = prev.map((a) => (a.id === id ? { ...a, ...updates } : a));
+      if (next.length > 0 && !next.some((a) => a.isDefault)) {
+        const fallbackIdx = next.findIndex((a) => a.id !== id);
+        const targetIdx = fallbackIdx !== -1 ? fallbackIdx : 0;
+        return next.map((a, idx) => ({ ...a, isDefault: idx === targetIdx }));
+      }
+      return next;
+    });
+  }, []);
+
+  const deleteAddress = useCallback((id) => {
+    setAddresses((prev) => {
+      const remaining = prev.filter((a) => a.id !== id);
+      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+        return remaining.map((a, idx) => ({ ...a, isDefault: idx === 0 }));
+      }
+      return remaining;
+    });
+  }, []);
+
+  const setDefaultAddress = useCallback((id) => {
+    setAddresses((prev) => {
+      if (!prev.some((a) => a.id === id)) return prev;
+      return prev.map((a) => ({ ...a, isDefault: a.id === id }));
+    });
   }, []);
 
   const placeMockOrder = useCallback((orderPayload, options = {}) => {
@@ -372,13 +414,15 @@ export function StoreProvider({ children }) {
       addresses,
       addAddress,
       updateAddress,
+      deleteAddress,
+      setDefaultAddress,
       orders,
       lastOrder,
       placeMockOrder,
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, appliedCoupon, addresses, addAddress, updateAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
