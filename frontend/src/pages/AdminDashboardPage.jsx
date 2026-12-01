@@ -245,28 +245,35 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F6F7FB] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* ── Left Dark Navy Sidebar (Desktop) ────────────────────────────────── */}
+      {/* ── Left Light/White Sidebar (Desktop) ──────────────────────────────── */}
       <aside
         aria-label="Admin navigation"
-        className="hidden lg:flex lg:w-60 bg-[#0F172A] text-slate-300 flex-col justify-between p-4 shrink-0 border-r border-slate-800/80"
+        className="hidden lg:flex lg:w-60 bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-300 flex-col justify-between shrink-0 border-r border-gray-200 dark:border-slate-800"
       >
-        <div className="space-y-1">
-          {/* Brand header */}
-          <div className="flex items-center gap-2.5 px-2 pb-5">
+        <div>
+          {/* 64px Brand Header Cell aligned with Top Bar */}
+          <div className="h-16 flex items-center gap-2.5 px-5 border-b border-gray-200 dark:border-slate-800">
             <img
               src="/images/brand/shopora-mark.svg"
               alt=""
               aria-hidden="true"
               className="w-8 h-8 shrink-0"
             />
-            <span className="text-[17px] font-bold text-white tracking-tight">Shopora</span>
+            <div className="min-w-0">
+              <div className="text-[16px] font-bold text-gray-900 dark:text-white leading-tight tracking-tight">
+                Shopora
+              </div>
+              <div className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 leading-tight">
+                Admin console
+              </div>
+            </div>
           </div>
 
-          <nav className="space-y-1">
+          <nav className="p-3.5 space-y-1">
             {SIDEBAR_GROUPS.map((grp, gIdx) => (
               <div key={grp.group || `grp-${gIdx}`} className={grp.group ? 'pt-4' : ''}>
                 {grp.group && (
-                  <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-slate-400">
                     {grp.group}
                   </div>
                 )}
@@ -280,16 +287,20 @@ export default function AdminDashboardPage() {
                         type="button"
                         onClick={() => setActiveTab(item.id)}
                         aria-current={active ? 'page' : undefined}
-                        className={`w-full h-10 flex items-center gap-3 px-2.5 rounded-[9px] text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-indigo-400 ${
+                        className={`w-full h-10 flex items-center gap-3 px-3 rounded-[9px] text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-indigo-500 ${
                           active
-                            ? 'bg-[#312E81] text-white font-semibold'
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                            : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white'
                         }`}
                       >
-                        <Icon size={18} className="shrink-0" aria-hidden="true" />
+                        <Icon
+                          size={18}
+                          className={active ? 'text-indigo-600 dark:text-indigo-400 shrink-0' : 'text-gray-500 dark:text-slate-400 shrink-0'}
+                          aria-hidden="true"
+                        />
                         <span>{item.label}</span>
                         {item.id === 'low-stock' && lowStockProducts.length > 0 && (
-                          <span className="ml-auto bg-red-100 text-red-800 text-[11px] font-bold px-2 py-0.5 rounded-full leading-none">
+                          <span className="ml-auto bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 text-[11px] font-bold px-2 py-0.5 rounded-full leading-none">
                             {lowStockProducts.length}
                           </span>
                         )}
@@ -303,7 +314,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Anchored bottom Admin identity block */}
-        <div className="mt-auto pt-3.5 border-t border-slate-800 flex items-center gap-2.5 px-2">
+        <div className="mt-auto p-4 border-t border-gray-200 dark:border-slate-800 flex items-center gap-2.5">
           <span
             aria-hidden="true"
             className="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0"
@@ -311,10 +322,10 @@ export default function AdminDashboardPage() {
             AS
           </span>
           <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-white truncate">
+            <div className="text-[13px] font-semibold text-gray-900 dark:text-white truncate">
               {currentUser?.name || 'Admin Shopora'}
             </div>
-            <div className="text-xs text-slate-400 truncate">
+            <div className="text-xs text-gray-500 dark:text-slate-400 truncate">
               {currentUser?.email || 'admin@shopora.com'}
             </div>
           </div>
@@ -322,7 +333,7 @@ export default function AdminDashboardPage() {
             to="/"
             aria-label="Back to storefront"
             title="Back to storefront"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition focus-visible:outline-2 focus-visible:outline-indigo-400 shrink-0"
+            className="p-1.5 rounded-lg text-gray-500 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 transition focus-visible:outline-2 focus-visible:outline-indigo-500 shrink-0"
           >
             <ExternalLink size={16} aria-hidden="true" />
           </Link>
@@ -332,27 +343,30 @@ export default function AdminDashboardPage() {
       {/* ── Right Column: Top Bar + Main Content ────────────────────────────── */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile / Tablet Compact Header & Section Switcher */}
-        <div className="lg:hidden bg-[#0F172A] text-slate-200 px-3 py-3 border-b border-slate-800 space-y-2.5">
+        <div className="lg:hidden bg-white dark:bg-slate-900 text-gray-800 dark:text-slate-200 px-3 py-3 border-b border-gray-200 dark:border-slate-800 space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
               <img src="/images/brand/shopora-mark.svg" alt="" aria-hidden="true" className="w-7 h-7" />
-              <span className="text-sm font-bold text-white">Shopora Admin</span>
+              <div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white leading-none">Shopora</div>
+                <div className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">Admin console</div>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={toggleDarkMode}
                 aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-white"
+                className="p-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-slate-200"
               >
                 {darkMode ? <Sun size={15} /> : <Moon size={15} />}
               </button>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-medium text-indigo-300 hover:text-white"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-gray-700 dark:text-slate-200"
               >
                 <ArrowLeft size={13} aria-hidden="true" />
-                Storefront
+                View storefront
               </Link>
             </div>
           </div>
@@ -372,8 +386,8 @@ export default function AdminDashboardPage() {
                   aria-current={active ? 'page' : undefined}
                   className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition ${
                     active
-                      ? 'bg-[#312E81] text-white font-semibold'
-                      : 'bg-slate-800 text-slate-300 hover:text-white'
+                      ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                      : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300'
                   }`}
                 >
                   <Icon size={14} aria-hidden="true" />
@@ -446,6 +460,13 @@ export default function AdminDashboardPage() {
 
           {/* Right Admin Controls */}
           <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/"
+              className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-[10px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition focus-visible:outline-2 focus-visible:outline-indigo-500"
+            >
+              View storefront
+            </Link>
+
             <button
               type="button"
               onClick={toggleDarkMode}
