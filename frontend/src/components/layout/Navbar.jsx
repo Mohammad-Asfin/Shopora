@@ -113,20 +113,20 @@ export default function Navbar() {
             {/* Brand mark + wordmark */}
             <Link
               to="/"
-              className="flex items-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
+              className="flex items-center gap-2.5 shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-500 rounded-lg py-0.5 pr-1"
               aria-label="Shopora – go to homepage"
             >
               <img
                 src="/images/brand/shopora-mark.svg"
                 alt=""
                 aria-hidden="true"
-                className="w-8 h-8"
+                className="w-8 h-8 shrink-0"
               />
-              <span className="hidden sm:flex flex-col leading-none">
-                <span className="text-[17px] font-bold text-gray-900 dark:text-white tracking-tight">
+              <span className="flex flex-col justify-center">
+                <span className="text-base sm:text-[17px] font-bold text-gray-900 dark:text-white tracking-tight leading-tight">
                   Shopora
                 </span>
-                <span className="text-[9px] text-indigo-500 font-medium tracking-wide">
+                <span className="hidden sm:block text-[10px] text-gray-500 dark:text-slate-400 font-medium tracking-normal leading-tight mt-0.5">
                   Shop Smart. Live Better.
                 </span>
               </span>
@@ -286,13 +286,13 @@ export default function Navbar() {
               <Link
                 to="/"
                 onClick={closeDrawer}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2.5"
                 aria-label="Shopora – go to homepage"
               >
-                <img src="/images/brand/shopora-mark.svg" alt="" aria-hidden="true" className="w-8 h-8" />
-                <span>
-                  <span className="text-[15px] font-bold text-gray-900 dark:text-white block leading-none">Shopora</span>
-                  <span className="text-[9px] text-indigo-500 font-medium">Shop Smart. Live Better.</span>
+                <img src="/images/brand/shopora-mark.svg" alt="" aria-hidden="true" className="w-8 h-8 shrink-0" />
+                <span className="flex flex-col justify-center">
+                  <span className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight tracking-tight">Shopora</span>
+                  <span className="text-[10px] text-gray-500 dark:text-slate-400 font-medium leading-tight mt-0.5">Shop Smart. Live Better.</span>
                 </span>
               </Link>
               <button
