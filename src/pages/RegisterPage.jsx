@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, ArrowRight, LogOut } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import Footer from '../components/layout/Footer';
 
@@ -11,7 +11,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Uses StoreContext mock auth without backend APIs or plaintext password storage.
  */
 export default function RegisterPage() {
-  const { currentUser, register, logout } = useStore();
+  const { currentUser, register } = useStore();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
@@ -82,12 +82,22 @@ export default function RegisterPage() {
   };
 
   useEffect(() => {
+    if (currentUser && !registerSuccess) {
+      navigate(currentUser.role === 'admin' ? '/admin' : '/account', { replace: true });
+    }
+  }, [currentUser, registerSuccess, navigate]);
+
+  useEffect(() => {
     if (!registerSuccess) return undefined;
     const timer = setTimeout(() => {
       navigate('/', { replace: true });
     }, 300);
     return () => clearTimeout(timer);
   }, [registerSuccess, navigate]);
+
+  if (currentUser && !registerSuccess) {
+    return null;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -129,54 +139,7 @@ export default function RegisterPage() {
           >
             {/* Left Column — Create Account Form */}
             <div className="p-6 sm:p-10 flex flex-col justify-center">
-              {currentUser && !registerSuccess ? (
-                <div className="space-y-5">
-                  <div>
-                    <h1
-                      id="register-heading"
-                      className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight"
-                    >
-                      Already Signed In
-                    </h1>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mt-1.5">
-                      You are currently signed in as{' '}
-                      <span className="font-semibold text-gray-900 dark:text-white">
-                        {currentUser.name}
-                      </span>{' '}
-                      ({currentUser.email}).
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Link
-                      to="/"
-                      className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                    >
-                      Continue Shopping
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
-                    <Link
-                      to="/orders"
-                      className="inline-flex items-center justify-center border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 text-sm font-semibold py-2.5 px-4 rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                    >
-                      My Orders
-                    </Link>
-                  </div>
-
-                  <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={logout}
-                      className="inline-flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
-                    >
-                      <LogOut size={14} aria-hidden="true" />
-                      Sign out to create a new account
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-5">
+              <div className="mb-5">
                     <h1
                       id="register-heading"
                       className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white leading-tight tracking-tight"
@@ -417,8 +380,6 @@ export default function RegisterPage() {
                       Sign In
                     </Link>
                   </p>
-                </>
-              )}
             </div>
 
             {/* Right Column — Brand Visual Panel matching Screen 11 */}

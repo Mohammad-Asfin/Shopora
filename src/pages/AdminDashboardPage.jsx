@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -214,8 +214,12 @@ function getInitials(name) {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser, orders, allUsers, darkMode, toggleDarkMode, logout } = useStore();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(() =>
+    ALL_TABS.some((t) => t.id === initialTab) ? initialTab : 'dashboard'
+  );
   const [dateRange, setDateRange] = useState('all');
   const [customRange, setCustomRange] = useState(null);
   const [calendarOpen, setCalendarOpen] = useState(false);

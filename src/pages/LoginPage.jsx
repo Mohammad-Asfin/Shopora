@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Info, ArrowRight, LogOut } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import Footer from '../components/layout/Footer';
 import AuthIllustration from '../components/auth/AuthIllustration';
@@ -13,7 +13,7 @@ const REMEMBER_EMAIL_KEY = 'shopora_remember_email';
  * Uses existing StoreContext mock auth without backend APIs or hardcoded secrets.
  */
 export default function LoginPage() {
-  const { currentUser, authenticateUser, logout } = useStore();
+  const { currentUser, authenticateUser } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -80,12 +80,22 @@ export default function LoginPage() {
   };
 
   useEffect(() => {
+    if (currentUser && !signInSuccess) {
+      navigate(currentUser.role === 'admin' ? '/admin' : '/account', { replace: true });
+    }
+  }, [currentUser, signInSuccess, navigate]);
+
+  useEffect(() => {
     if (!signInSuccess) return undefined;
     const timer = setTimeout(() => {
       navigate(redirectTo, { replace: true });
     }, 300);
     return () => clearTimeout(timer);
   }, [signInSuccess, navigate, redirectTo]);
+
+  if (currentUser && !signInSuccess) {
+    return null;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -140,80 +150,7 @@ export default function LoginPage() {
           >
             {/* Left Column — Sign In Form */}
             <div className="p-6 sm:p-10 flex flex-col justify-center">
-              {currentUser && !signInSuccess ? (
-                <div className="space-y-5">
-                  <div>
-                    <h1
-                      id="login-heading"
-                      className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight"
-                    >
-                      You&apos;re Signed In
-                    </h1>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 mt-1.5">
-                      Currently signed in as{' '}
-                      <span className="font-semibold text-gray-900 dark:text-white">
-                        {currentUser.name}
-                      </span>{' '}
-                      ({currentUser.email}).
-                    </p>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
-                      {currentUser.name?.charAt(0)?.toUpperCase() || 'U'}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                        {currentUser.name}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-slate-400 capitalize">
-                        {currentUser.role || 'customer'} account
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    {currentUser.role === 'admin' ? (
-                      <Link
-                        to="/admin"
-                        className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                      >
-                        Go to Admin Console
-                        <ArrowRight size={16} aria-hidden="true" />
-                      </Link>
-                    ) : (
-                      <>
-                        <Link
-                          to="/"
-                          className="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                        >
-                          Continue Shopping
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
-                        <Link
-                          to="/orders"
-                          className="inline-flex items-center justify-center border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 text-sm font-semibold py-2.5 px-4 rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-                        >
-                          My Orders
-                        </Link>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={logout}
-                      className="inline-flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
-                    >
-                      <LogOut size={14} aria-hidden="true" />
-                      Sign out to switch accounts
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-6">
+              <div className="mb-6">
                     <h1
                       id="login-heading"
                       className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white leading-tight tracking-tight"
@@ -418,8 +355,6 @@ export default function LoginPage() {
                       </Link>
                     </p>
                   </div>
-                </>
-              )}
             </div>
 
             {/* Right Column — Brand Visual Panel matching Screen 10 */}
