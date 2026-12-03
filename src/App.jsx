@@ -13,6 +13,8 @@ import WishlistPage from './pages/WishlistPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AddressBookPage from './pages/AddressBookPage';
+import AccountPage from './pages/AccountPage';
+import { ContactPage, TermsPage, PrivacyPage, NotFoundPage } from './pages/InfoPages';
 import AdminDashboardPage, { AdminAccessDenied } from './pages/AdminDashboardPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 
@@ -45,9 +47,12 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/account" element={<AccountRoute />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminGuard />} />
-        <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>
   );
@@ -69,15 +74,5 @@ function AccountRoute() {
   if (searchParams.get('tab') === 'addresses') {
     return <AddressBookPage />;
   }
-  return <PlaceholderPage title="My Account" />;
-}
-
-function PlaceholderPage({ title }) {
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center py-24 px-4 text-center">
-      <img src="/images/brand/shopora-mark.svg" alt="Shopora" className="w-16 h-16 mb-4 opacity-80" />
-      <h1 className="text-xl font-bold text-gray-800 mb-2">{title}</h1>
-      <p className="text-sm text-gray-500">This page will be implemented in an upcoming step.</p>
-    </div>
-  );
+  return <AccountPage />;
 }

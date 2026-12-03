@@ -147,12 +147,12 @@ export default function Navbar() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for products, brands and more..."
-                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 rounded-lg bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
               />
               <button
                 type="submit"
                 aria-label="Submit search"
-                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 hover:text-indigo-600 transition"
+                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
                 <Search size={16} />
               </button>
@@ -165,7 +165,7 @@ export default function Navbar() {
               <Link
                 to="/wishlist"
                 aria-label={`Wishlist (${wishlistCount} items)`}
-                className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 transition text-gray-600 hover:text-indigo-600 relative"
+                className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 relative"
               >
                 <div className="relative">
                   <Heart size={18} />
@@ -175,14 +175,14 @@ export default function Navbar() {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-medium text-gray-500">Wishlist</span>
+                <span className="text-[10px] font-medium text-gray-500 dark:text-slate-400">Wishlist</span>
               </Link>
 
               {/* Cart */}
               <Link
                 to="/cart"
                 aria-label={`Cart (${cartCount} items)`}
-                className="flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 transition text-gray-600 hover:text-indigo-600 relative"
+                className="flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 relative"
               >
                 <div className="relative">
                   <ShoppingBag size={18} />
@@ -192,17 +192,17 @@ export default function Navbar() {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-medium text-gray-500 hidden sm:block">Cart</span>
+                <span className="text-[10px] font-medium text-gray-500 dark:text-slate-400 hidden sm:block">Cart</span>
               </Link>
 
               {/* Account – desktop only */}
               <Link
-                to="/login"
+                to={currentUser ? '/account' : '/login'}
                 aria-label="My account"
-                className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 transition text-gray-600 hover:text-indigo-600"
+                className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400"
               >
                 <User size={18} />
-                <span className="text-[10px] font-medium text-gray-500">Account</span>
+                <span className="text-[10px] font-medium text-gray-500 dark:text-slate-400">Account</span>
               </Link>
 
               {/* Hamburger – mobile only */}
@@ -212,7 +212,7 @@ export default function Navbar() {
                 aria-label="Open navigation menu"
                 aria-expanded={drawerOpen}
                 aria-controls="mobile-drawer"
-                className="md:hidden flex items-center justify-center w-9 h-9 rounded hover:bg-gray-100 transition text-gray-700"
+                className="md:hidden flex items-center justify-center w-9 h-9 rounded hover:bg-gray-100 dark:hover:bg-slate-800 transition text-gray-700 dark:text-slate-200"
               >
                 <Menu size={20} />
               </button>
@@ -231,12 +231,12 @@ export default function Navbar() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search products..."
-                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 rounded-lg bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
               />
               <button
                 type="submit"
                 aria-label="Submit search"
-                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 hover:text-indigo-600 transition"
+                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
               >
                 <Search size={16} />
               </button>

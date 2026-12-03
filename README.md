@@ -185,6 +185,8 @@ Shopora/
 │       ├── AddressBookPage.jsx
 │       ├── LoginPage.jsx
 │       ├── RegisterPage.jsx
+│       ├── AccountPage.jsx             # My Account hub (/account)
+│       ├── InfoPages.jsx               # ContactPage, TermsPage, PrivacyPage, NotFoundPage
 │       ├── AdminLoginPage.jsx
 │       └── AdminDashboardPage.jsx
 └── backend/
@@ -430,10 +432,13 @@ Verified in `src/App.jsx`:
 | `/wishlist` | `WishlistPage` | Public |
 | `/login` | `LoginPage` | Public (Customer portal) |
 | `/register` | `RegisterPage` | Public (Customer registration) |
-| `/account` | `AccountRoute` (`AddressBookPage` when `?tab=addresses`) | Public |
+| `/account` | `AccountRoute` (`AccountPage`, or `AddressBookPage` when `?tab=addresses`) | Public |
+| `/contact` | `ContactPage` | Public |
+| `/terms` | `TermsPage` | Public |
+| `/privacy` | `PrivacyPage` | Public |
 | `/admin/login` | `AdminLoginPage` | Public (Admin login portal) |
 | `/admin` | `AdminGuard` → `AdminDashboardPage` | Admin role only |
-| `*` | `PlaceholderPage` (`Page Not Found`) | Public |
+| `*` | `NotFoundPage` (`404 — Page Not Found`) | Public |
 
 ---
 
