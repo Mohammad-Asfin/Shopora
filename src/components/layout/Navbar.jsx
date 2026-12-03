@@ -52,7 +52,16 @@ const DRAWER_ITEMS = [
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { cartCount, wishlistCount, darkMode, toggleDarkMode, currentUser, logout } = useStore();
+  const { cartCount, wishlistCount, darkMode, toggleDarkMode, currentUser, logout, mainCategories } = useStore();
+
+  const categoryLinks = React.useMemo(() => {
+    const staticHead = NAV_CATEGORIES.slice(0, 4);
+    const dynamicCats = (mainCategories || []).map((c) => ({
+      label: c.name,
+      href: `/products?category=${encodeURIComponent(c.slug)}`,
+    }));
+    return [...staticHead, ...dynamicCats];
+  }, [mainCategories]);
 
   const [query, setQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -247,7 +256,7 @@ export default function Navbar() {
         {/* ── Category nav row (desktop) ─────────────────────────────────── */}
         <nav aria-label="Product categories" className="hidden md:block border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-0 overflow-x-auto scrollbar-hide">
-            {NAV_CATEGORIES.map((item) => (
+            {categoryLinks.map((item) => (
               <Link
                 key={item.href}
                 to={item.href}

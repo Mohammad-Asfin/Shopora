@@ -2,7 +2,6 @@ import React, { useMemo, useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, ShoppingBag, ArrowRight, CheckCircle2, Zap } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getProductById } from '../services/mockDataService';
 import { calculateOrderTotals, formatINR } from '../utils/pricing';
 import ShippingAddressSection from '../components/checkout/ShippingAddressSection';
 import PaymentMethodSection, { MOCK_PAYMENT_METHODS } from '../components/checkout/PaymentMethodSection';
@@ -19,6 +18,7 @@ export default function CheckoutPage() {
     updateAddress,
     placeMockOrder,
     buyNowItem,
+    getProductById,
   } = useStore();
 
   const isBuyNowMode = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem?.productId);
@@ -34,7 +34,7 @@ export default function CheckoutPage() {
   const resolvedItems = useMemo(() => {
     if (isBuyNowMode && buyNowItem) {
       const product = getProductById(buyNowItem.productId);
-      if (!product || product.stock <= 0) return [];
+      if (!product || product.stock <= 0 || product.isAvailable === false) return [];
       const safeQty = Math.max(1, Math.min(product.stock, Number(buyNowItem.quantity) || 1));
       return [
         {
@@ -49,7 +49,7 @@ export default function CheckoutPage() {
     return cart
       .map((item) => {
         const product = getProductById(item.productId);
-        if (!product) return null;
+        if (!product || product.stock <= 0 || product.isAvailable === false) return null;
         const safeQty = Math.max(1, Math.min(product.stock || 1, Number(item.quantity) || 1));
         const cartKey =
           item.cartKey ||
@@ -63,7 +63,7 @@ export default function CheckoutPage() {
         };
       })
       .filter(Boolean);
-  }, [isBuyNowMode, buyNowItem, cart]);
+  }, [isBuyNowMode, buyNowItem, cart, getProductById]);
 
   const activeCoupon = isBuyNowMode ? null : appliedCoupon;
 

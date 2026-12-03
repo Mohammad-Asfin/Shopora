@@ -20,7 +20,6 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { getProductById, getFeaturedProducts } from '../../services/mockDataService';
 import { formatCurrencyINR, formatAccountDate, formatRelativeDate } from '../../utils/accountHelpers';
 import AccountLayout from './AccountLayout';
 import { ProfileEditCard, SecurityCard, NotificationsCard } from './AccountProfilePanels';
@@ -53,6 +52,8 @@ export default function CustomerAccountView({ user }) {
     wishlist,
     addresses,
     logout,
+    products,
+    getProductById,
   } = useStore();
   const navigate = useNavigate();
 
@@ -87,7 +88,7 @@ export default function CustomerAccountView({ user }) {
 
   const wishlistProducts = useMemo(
     () => wishlist.map((id) => getProductById(id)).filter(Boolean),
-    [wishlist]
+    [wishlist, getProductById]
   );
 
   const wishlistOnSaleCount = useMemo(
@@ -101,7 +102,7 @@ export default function CustomerAccountView({ user }) {
         const prod = getProductById(item.productId);
         return sum + (prod ? prod.price * item.quantity : 0);
       }, 0),
-    [cart]
+    [cart, getProductById]
   );
 
   const defaultAddress = useMemo(
@@ -113,14 +114,14 @@ export default function CustomerAccountView({ user }) {
 
   const continueShoppingProducts = useMemo(() => {
     if (wishlistProducts.length >= 4) return wishlistProducts.slice(0, 4);
-    const featured = getFeaturedProducts();
+    const featured = products.filter((p) => p.featured && p.isAvailable !== false);
     const merged = [...wishlistProducts];
     for (const p of featured) {
       if (merged.length >= 4) break;
       if (!merged.some((m) => m.id === p.id)) merged.push(p);
     }
     return merged;
-  }, [wishlistProducts]);
+  }, [wishlistProducts, products]);
 
   const handleReorder = (order) => {
     if (!order?.items?.length) return;

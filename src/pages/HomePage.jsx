@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -8,8 +8,7 @@ import {
 } from 'lucide-react';
 import ProductCard from '../components/product/ProductCard';
 import Footer from '../components/layout/Footer';
-import { getDealProducts, getMainCategories } from '../services/mockDataService';
-import { mockProducts } from '../data/products';
+import { useStore } from '../context/StoreContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -226,17 +225,22 @@ function SectionHeader({ children, viewAllHref, viewAllLabel = 'View All' }) {
 
 // ─── Home Page ─────────────────────────────────────────────────────────────────
 export default function HomePage() {
-  // Fetch data from mock service (sync)
-  const dealProducts = getDealProducts();
-  const mainCategories = getMainCategories();
+  const { products, mainCategories } = useStore();
+  const availableProducts = useMemo(
+    () => products.filter((p) => p.isAvailable !== false),
+    [products]
+  );
 
-  // Get deal product IDs
-  const dealIds = new Set(dealProducts.map((p) => p.id));
+  const dealProducts = useMemo(
+    () => availableProducts.filter((p) => p.deal),
+    [availableProducts]
+  );
 
   // Featured = products marked featured that are NOT in deals
-  const featuredProducts = mockProducts.filter(
-    (p) => p.featured && !dealIds.has(p.id)
-  );
+  const featuredProducts = useMemo(() => {
+    const dealIds = new Set(dealProducts.map((p) => p.id));
+    return availableProducts.filter((p) => p.featured && !dealIds.has(p.id));
+  }, [availableProducts, dealProducts]);
 
   return (
     <main id="main-content" className="bg-gray-50 dark:bg-slate-950 min-h-screen transition-colors">

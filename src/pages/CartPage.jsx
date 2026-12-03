@@ -2,13 +2,12 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronRight, RotateCcw, X, AlertTriangle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getProductById } from '../services/mockDataService';
 import CartItemRow from '../components/cart/CartItemRow';
 import CartSummary from '../components/cart/CartSummary';
 import Footer from '../components/layout/Footer';
 
 export default function CartPage() {
-  const { cart, cartCount, addToCart, updateCartQuantity, removeFromCart, clearCart } = useStore();
+  const { cart, cartCount, addToCart, updateCartQuantity, removeFromCart, clearCart, getProductById } = useStore();
   const [lastRemoved, setLastRemoved] = useState(null); // { product, quantity }
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
@@ -42,7 +41,7 @@ export default function CartPage() {
         };
       })
       .filter(Boolean);
-  }, [cart]);
+  }, [cart, getProductById]);
 
   const { subtotal, productSavings } = useMemo(() => {
     let sellingTotal = 0;

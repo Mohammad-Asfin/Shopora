@@ -2,12 +2,11 @@ import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Heart, ArrowRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getProductById } from '../services/mockDataService';
 import ProductCard from '../components/product/ProductCard';
 import Footer from '../components/layout/Footer';
 
 export default function WishlistPage() {
-  const { wishlist } = useStore();
+  const { wishlist, getProductById } = useStore();
 
   // Resolve persisted wishlist IDs against mock catalog (deduplicated & safe)
   const wishlistProducts = useMemo(() => {
@@ -20,7 +19,7 @@ export default function WishlistPage() {
       if (product) items.push(product);
     }
     return items;
-  }, [wishlist]);
+  }, [wishlist, getProductById]);
 
   return (
     <main id="main-content" className="bg-gray-50 dark:bg-slate-950 flex-1 transition-colors">

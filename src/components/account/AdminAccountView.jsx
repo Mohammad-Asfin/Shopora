@@ -19,7 +19,6 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import { getLowStockProducts, getProductById } from '../../services/mockDataService';
 import { formatCurrencyINR, formatAccountDate, formatRelativeDate } from '../../utils/accountHelpers';
 import AccountLayout from './AccountLayout';
 import { ProfileEditCard, SecurityCard } from './AccountProfilePanels';
@@ -42,6 +41,8 @@ export default function AdminAccountView({ user }) {
     wishlistCount,
     activityLog,
     logout,
+    products,
+    getProductById,
   } = useStore();
 
   const [activeSection, setActiveSection] = useState('overview');
@@ -73,7 +74,10 @@ export default function AdminAccountView({ user }) {
     [todaysOrders]
   );
 
-  const lowStockCount = useMemo(() => getLowStockProducts().length, []);
+  const lowStockCount = useMemo(
+    () => products.filter((p) => p.stock <= 5 || p.adminLowStockAlert <= 5).length,
+    [products]
+  );
 
   const cartSubtotal = useMemo(
     () =>
@@ -81,7 +85,7 @@ export default function AdminAccountView({ user }) {
         const prod = getProductById(item.productId);
         return sum + (prod ? prod.price * item.quantity : 0);
       }, 0),
-    [cart]
+    [cart, getProductById]
   );
 
   const headerContent = (

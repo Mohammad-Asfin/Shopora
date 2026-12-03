@@ -2,13 +2,26 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { mockUsers } from '../data/users.js';
 import { mockAddresses } from '../data/addresses.js';
 import { mockOrders } from '../data/orders.js';
+import { mockProducts } from '../data/products.js';
+import { allCategories as initialCategories } from '../data/categories.js';
 import { createPasswordCredential, verifyPasswordCredential } from '../utils/mockAuth.js';
 
 // ─── localStorage helpers ──────────────────────────────────────────────────────
 function loadJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (
+      fallback !== null &&
+      typeof fallback === 'object' &&
+      !Array.isArray(fallback) &&
+      (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    ) {
+      return fallback;
+    }
+    return parsed;
   } catch {
     return fallback;
   }
@@ -70,6 +83,27 @@ export function StoreProvider({ children }) {
   const [activityLog, setActivityLog] = useState(() =>
     loadJSON('shopora_activity_log', [])
   );
+  const [userStatuses, setUserStatuses] = useState(() =>
+    loadJSON('shopora_user_statuses', {})
+  );
+
+  // Persisted Catalog: products & categories (single source of truth for Admin + Storefront)
+  const [products, setProducts] = useState(() => {
+    const stored = loadJSON('shopora_products', mockProducts);
+    return stored.map((p) => ({
+      ...p,
+      isAvailable: p?.isAvailable !== false,
+      adminLowStockAlert: Number(p?.adminLowStockAlert ?? 5),
+      stock: Math.max(0, Number(p?.stock ?? 0)),
+    }));
+  });
+  const [categories, setCategories] = useState(() => {
+    const stored = loadJSON('shopora_categories', initialCategories);
+    return stored.map((c) => ({
+      ...c,
+      status: c?.status || 'active',
+    }));
+  });
 
   // Applied mock coupon (shared between Cart and Checkout)
   const [appliedCoupon, setAppliedCoupon] = useState(() => loadJSON('shopora_coupon', null));
@@ -90,6 +124,9 @@ export function StoreProvider({ children }) {
   useEffect(() => saveJSON('shopora_profile_overrides', profileOverrides), [profileOverrides]);
   useEffect(() => saveJSON('shopora_notification_prefs', notificationPrefs), [notificationPrefs]);
   useEffect(() => saveJSON('shopora_activity_log', activityLog), [activityLog]);
+  useEffect(() => saveJSON('shopora_user_statuses', userStatuses), [userStatuses]);
+  useEffect(() => saveJSON('shopora_products', products), [products]);
+  useEffect(() => saveJSON('shopora_categories', categories), [categories]);
   useEffect(() => saveJSON('shopora_coupon', appliedCoupon), [appliedCoupon]);
   useEffect(() => saveJSON('shopora_addresses', addresses), [addresses]);
   useEffect(() => saveJSON('shopora_orders', orders), [orders]);
@@ -191,8 +228,15 @@ export function StoreProvider({ children }) {
 
   // ── Mock auth ─────────────────────────────────────────────────────────────
   const allUsers = useMemo(
-    () => [...mockUsers, ...registeredUsers],
-    [registeredUsers]
+    () =>
+      [...mockUsers, ...registeredUsers].map((u) => {
+        const safe = sanitizeUser(u);
+        return {
+          ...safe,
+          status: userStatuses[safe.id] || 'active',
+        };
+      }),
+    [registeredUsers, userStatuses]
   );
 
   const appendActivity = useCallback((action, detail = '') => {
@@ -230,6 +274,12 @@ export function StoreProvider({ children }) {
       const checkRoleAndFinish = (userObj) => {
         const override = profileOverrides[userObj.id] || {};
         const safeUser = sanitizeUser({ ...userObj, ...override });
+        if (userStatuses[safeUser.id] === 'disabled') {
+          return {
+            ok: false,
+            error: 'This account has been deactivated by an administrator.',
+          };
+        }
         if (requiredRole === 'customer' && safeUser.role === 'admin') {
           return {
             ok: false,
@@ -292,7 +342,7 @@ export function StoreProvider({ children }) {
 
       return checkRoleAndFinish(regUser);
     },
-    [registeredUsers, profileOverrides, appendActivity]
+    [registeredUsers, profileOverrides, userStatuses, appendActivity]
   );
 
   const register = useCallback(
@@ -517,6 +567,373 @@ export function StoreProvider({ children }) {
     return newOrder;
   }, []);
 
+  // ── Admin Catalog, Category, Order, and User Management ──────────────────
+  const getProductById = useCallback(
+    (id) => products.find((p) => p.id === id) || null,
+    [products]
+  );
+
+  const getProductBySlug = useCallback(
+    (slug) => products.find((p) => p.slug === slug) || null,
+    [products]
+  );
+
+  const mainCategories = useMemo(
+    () => categories.filter((c) => !c.parentCategory && c.status !== 'inactive'),
+    [categories]
+  );
+
+  const addProduct = useCallback(
+    (payload) => {
+      const name = String(payload?.name || '').trim();
+      const slug = String(payload?.slug || '')
+        .trim()
+        .toLowerCase();
+      const brand = String(payload?.brand || '').trim();
+      const category = String(payload?.category || '').trim().toLowerCase();
+      const price = Number(payload?.price);
+      const originalPrice = Number(payload?.originalPrice || price);
+      const stock = Number(payload?.stock ?? 0);
+      const alertThreshold = Number(payload?.adminLowStockAlert ?? 5);
+
+      if (!name || !slug || !brand || !category) {
+        return { ok: false, error: 'Name, slug, brand, and category are required.' };
+      }
+      if (!Number.isFinite(price) || price <= 0) {
+        return { ok: false, error: 'Price must be greater than 0.' };
+      }
+      if (!Number.isFinite(originalPrice) || originalPrice < price) {
+        return { ok: false, error: 'Original price must be greater than or equal to price.' };
+      }
+      if (!Number.isFinite(stock) || stock < 0) {
+        return { ok: false, error: 'Stock quantity cannot be negative.' };
+      }
+      if (!Number.isFinite(alertThreshold) || alertThreshold < 0) {
+        return { ok: false, error: 'Low-stock alert threshold cannot be negative.' };
+      }
+      if (products.some((p) => p.slug.toLowerCase() === slug || p.id === `prod-${slug}`)) {
+        return { ok: false, error: 'A product with this slug already exists.' };
+      }
+
+      const discountPercent =
+        originalPrice > price
+          ? Math.round(((originalPrice - price) / originalPrice) * 100)
+          : 0;
+      const thumbnail =
+        String(payload?.thumbnail || '').trim() || '/images/products/apple-iphone-15-128gb-1.png';
+      const images =
+        Array.isArray(payload?.images) && payload.images.length > 0
+          ? payload.images.filter(Boolean)
+          : [thumbnail];
+
+      const created = {
+        id: `prod-${slug}`,
+        name,
+        slug,
+        brand,
+        category,
+        subcategory: String(payload?.subcategory || category).trim().toLowerCase(),
+        price: Math.round(price),
+        originalPrice: Math.round(originalPrice),
+        discountPercent,
+        rating: Math.min(5, Math.max(0, Number(payload?.rating ?? 4.5))),
+        reviewCount: Number(payload?.reviewCount ?? 0),
+        stock: Math.floor(stock),
+        adminLowStockAlert: Math.floor(alertThreshold),
+        featured: Boolean(payload?.featured),
+        deal: Boolean(payload?.deal),
+        dealEndsAt: payload?.deal ? '2026-12-31T23:59:59Z' : null,
+        badge: discountPercent > 0 ? `${discountPercent}% OFF` : '',
+        description: String(payload?.description || '').trim(),
+        specifications: payload?.specifications || {},
+        colors: payload?.colors || [],
+        storageOptions: payload?.storageOptions || [],
+        images,
+        thumbnail,
+        tags: [name.toLowerCase(), brand.toLowerCase(), category],
+        isAvailable: payload?.isAvailable !== false,
+        updatedAt: new Date().toISOString(),
+      };
+
+      setProducts((prev) => [created, ...prev]);
+      appendActivity('Added product', created.name);
+      return { ok: true, product: created };
+    },
+    [products, appendActivity]
+  );
+
+  const updateProduct = useCallback(
+    (id, updates) => {
+      const existing = products.find((p) => p.id === id);
+      if (!existing) return { ok: false, error: 'Product not found.' };
+
+      const nextName =
+        updates.name !== undefined ? String(updates.name).trim() : existing.name;
+      const nextSlug =
+        updates.slug !== undefined
+          ? String(updates.slug).trim().toLowerCase()
+          : existing.slug;
+      const nextPrice =
+        updates.price !== undefined ? Number(updates.price) : existing.price;
+      const nextOriginalPrice =
+        updates.originalPrice !== undefined
+          ? Number(updates.originalPrice)
+          : Math.max(existing.originalPrice || nextPrice, nextPrice);
+      const nextStock =
+        updates.stock !== undefined ? Number(updates.stock) : existing.stock;
+      const nextAlert =
+        updates.adminLowStockAlert !== undefined
+          ? Number(updates.adminLowStockAlert)
+          : existing.adminLowStockAlert;
+
+      if (!nextName || !nextSlug) {
+        return { ok: false, error: 'Product name and slug are required.' };
+      }
+      if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+        return { ok: false, error: 'Price must be greater than 0.' };
+      }
+      if (!Number.isFinite(nextOriginalPrice) || nextOriginalPrice < nextPrice) {
+        return { ok: false, error: 'Original price must be greater than or equal to price.' };
+      }
+      if (!Number.isFinite(nextStock) || nextStock < 0) {
+        return { ok: false, error: 'Stock quantity cannot be negative.' };
+      }
+      if (!Number.isFinite(nextAlert) || nextAlert < 0) {
+        return { ok: false, error: 'Alert threshold cannot be negative.' };
+      }
+      if (
+        products.some((p) => p.id !== id && p.slug.toLowerCase() === nextSlug)
+      ) {
+        return { ok: false, error: 'Another product already uses this slug.' };
+      }
+
+      const discountPercent =
+        nextOriginalPrice > nextPrice
+          ? Math.round(((nextOriginalPrice - nextPrice) / nextOriginalPrice) * 100)
+          : 0;
+
+      const updated = {
+        ...existing,
+        ...updates,
+        name: nextName,
+        slug: nextSlug,
+        price: Math.round(nextPrice),
+        originalPrice: Math.round(nextOriginalPrice),
+        discountPercent,
+        badge: discountPercent > 0 ? `${discountPercent}% OFF` : '',
+        stock: Math.floor(nextStock),
+        adminLowStockAlert: Math.floor(nextAlert),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      appendActivity('Updated product', updated.name);
+      return { ok: true, product: updated };
+    },
+    [products, appendActivity]
+  );
+
+  const deleteProduct = useCallback(
+    (id) => {
+      const target = products.find((p) => p.id === id);
+      if (!target) return { ok: false, error: 'Product not found.' };
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      appendActivity('Deleted product', target.name);
+      return { ok: true };
+    },
+    [products, appendActivity]
+  );
+
+  const addCategory = useCallback(
+    (payload) => {
+      const name = String(payload?.name || '').trim();
+      const slug = String(payload?.slug || '')
+        .trim()
+        .toLowerCase();
+      if (!name || !slug) {
+        return { ok: false, error: 'Category name and slug are required.' };
+      }
+      if (
+        categories.some(
+          (c) =>
+            c.name.toLowerCase() === name.toLowerCase() ||
+            c.slug.toLowerCase() === slug
+        )
+      ) {
+        return { ok: false, error: 'A category with this name or slug already exists.' };
+      }
+
+      const created = {
+        id: `cat-${slug}`,
+        name,
+        slug,
+        description: String(payload?.description || '').trim(),
+        image: String(payload?.image || '').trim() || '/images/categories/electronics.svg',
+        featured: payload?.featured !== false,
+        status: payload?.status || 'active',
+        ...(payload?.parentCategory ? { parentCategory: payload.parentCategory } : {}),
+      };
+
+      setCategories((prev) => [...prev, created]);
+      appendActivity('Added category', created.name);
+      return { ok: true, category: created };
+    },
+    [categories, appendActivity]
+  );
+
+  const updateCategory = useCallback(
+    (id, updates) => {
+      const existing = categories.find((c) => c.id === id);
+      if (!existing) return { ok: false, error: 'Category not found.' };
+
+      const nextName =
+        updates.name !== undefined ? String(updates.name).trim() : existing.name;
+      const nextSlug =
+        updates.slug !== undefined
+          ? String(updates.slug).trim().toLowerCase()
+          : existing.slug;
+      if (!nextName || !nextSlug) {
+        return { ok: false, error: 'Category name and slug are required.' };
+      }
+      if (
+        categories.some(
+          (c) =>
+            c.id !== id &&
+            (c.name.toLowerCase() === nextName.toLowerCase() ||
+              c.slug.toLowerCase() === nextSlug)
+        )
+      ) {
+        return { ok: false, error: 'Another category already uses this name or slug.' };
+      }
+
+      const updated = {
+        ...existing,
+        ...updates,
+        name: nextName,
+        slug: nextSlug,
+      };
+      setCategories((prev) => prev.map((c) => (c.id === id ? updated : c)));
+
+      if (nextSlug !== existing.slug) {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.category === existing.slug
+              ? { ...p, category: nextSlug }
+              : p.subcategory === existing.slug
+              ? { ...p, subcategory: nextSlug }
+              : p
+          )
+        );
+      }
+
+      appendActivity('Updated category', updated.name);
+      return { ok: true, category: updated };
+    },
+    [categories, appendActivity]
+  );
+
+  const deleteCategory = useCallback(
+    (id, { reassignToSlug } = {}) => {
+      const existing = categories.find((c) => c.id === id);
+      if (!existing) return { ok: false, error: 'Category not found.' };
+
+      const affected = products.filter(
+        (p) => p.category === existing.slug || p.subcategory === existing.slug
+      );
+      if (affected.length > 0 && !reassignToSlug) {
+        return {
+          ok: false,
+          error: `Category contains ${affected.length} product(s). Select a target category to reassign them.`,
+        };
+      }
+
+      if (affected.length > 0 && reassignToSlug) {
+        setProducts((prev) =>
+          prev.map((p) => ({
+            ...p,
+            category: p.category === existing.slug ? reassignToSlug : p.category,
+            subcategory: p.subcategory === existing.slug ? reassignToSlug : p.subcategory,
+          }))
+        );
+      }
+
+      setCategories((prev) => prev.filter((c) => c.id !== id));
+      appendActivity('Deleted category', existing.name);
+      return { ok: true };
+    },
+    [categories, products, appendActivity]
+  );
+
+  const updateOrderStatus = useCallback(
+    (orderId, nextStatus, note = '') => {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return { ok: false, error: 'Order not found.' };
+
+      const cur = String(order.status || 'Processing');
+      if (cur === nextStatus) {
+        return { ok: false, error: `Order is already marked as ${nextStatus}.` };
+      }
+
+      const allowedTransitions = {
+        Processing: ['Shipped', 'Delivered', 'Cancelled'],
+        Shipped: ['Delivered', 'Cancelled'],
+        Delivered: [],
+        Cancelled: [],
+      };
+      const allowed = allowedTransitions[cur] || [];
+      if (!allowed.includes(nextStatus)) {
+        return {
+          ok: false,
+          error: `Cannot transition order from ${cur} to ${nextStatus}.`,
+        };
+      }
+
+      const shortDate = new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+      });
+      const prevSteps = Array.isArray(order.trackingSteps) ? order.trackingSteps : [];
+      const updatedSteps = [
+        ...prevSteps.map((s) => ({ ...s, current: false })),
+        {
+          step: note ? `${nextStatus} (${note})` : nextStatus,
+          date: shortDate,
+          completed: true,
+          current: true,
+        },
+      ];
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, status: nextStatus, trackingSteps: updatedSteps }
+            : o
+        )
+      );
+      appendActivity('Updated order status', `${order.orderNumber} → ${nextStatus}`);
+      return { ok: true };
+    },
+    [orders, appendActivity]
+  );
+
+  const toggleUserStatus = useCallback(
+    (userId) => {
+      const target = allUsers.find((u) => u.id === userId);
+      if (!target) return { ok: false, error: 'User not found.' };
+      if (target.role === 'admin') {
+        return { ok: false, error: 'Administrator accounts cannot be deactivated here.' };
+      }
+      const nextStatus = userStatuses[userId] === 'disabled' ? 'active' : 'disabled';
+      setUserStatuses((prev) => ({ ...prev, [userId]: nextStatus }));
+      appendActivity(
+        nextStatus === 'disabled' ? 'Deactivated user' : 'Activated user',
+        target.email
+      );
+      return { ok: true, status: nextStatus };
+    },
+    [allUsers, userStatuses, appendActivity]
+  );
+
   const value = useMemo(
     () => ({
       // Cart
@@ -546,6 +963,20 @@ export function StoreProvider({ children }) {
       notificationPrefs,
       updateNotificationPrefs,
       activityLog,
+      // Catalog & Admin Management
+      products,
+      categories,
+      mainCategories,
+      getProductById,
+      getProductBySlug,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      addCategory,
+      updateCategory,
+      deleteCategory,
+      updateOrderStatus,
+      toggleUserStatus,
       // Coupon, Addresses, Orders
       appliedCoupon,
       setAppliedCoupon,
@@ -560,7 +991,7 @@ export function StoreProvider({ children }) {
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, updateProfile, changeMockPassword, notificationPrefs, updateNotificationPrefs, activityLog, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, updateProfile, changeMockPassword, notificationPrefs, updateNotificationPrefs, activityLog, products, categories, mainCategories, getProductById, getProductBySlug, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, updateOrderStatus, toggleUserStatus, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

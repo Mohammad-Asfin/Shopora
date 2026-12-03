@@ -6,18 +6,22 @@ import ProductFilters from '../components/product/ProductFilters';
 import ProductListingToolbar from '../components/product/ProductListingToolbar';
 import ProductPagination from '../components/product/ProductPagination';
 import Footer from '../components/layout/Footer';
-import {
-  getProducts,
-  getListingCategories,
-  getMainCategories,
-  getCategoryBySlug,
-} from '../services/mockDataService';
-import { mockProducts } from '../data/products';
+import { getProducts } from '../services/mockDataService';
+import { useStore } from '../context/StoreContext';
 
 const PAGE_SIZE = 6;
 const MAX_PRICE_LIMIT = 100000;
 
 export default function ProductListingPage() {
+  const { products, categories, mainCategories } = useStore();
+  const availableProducts = useMemo(
+    () => products.filter((p) => p.isAvailable !== false),
+    [products]
+  );
+  const getCategoryBySlug = useCallback(
+    (s) => categories.find((c) => c.slug === s) || null,
+    [categories]
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -65,55 +69,54 @@ export default function ProductListingPage() {
     [searchParams, setSearchParams]
   );
 
-  // Derive filter options & counts from actual mockProducts
+  // Derive filter options & counts from live StoreContext catalog
   const filterCategories = useMemo(() => {
-    const subcats = getListingCategories();
-    const mainCats = getMainCategories().filter((mc) =>
-      mockProducts.some((p) => p.category === mc.slug)
+    const subcats = categories.filter((c) => c.parentCategory && c.status !== 'inactive');
+    const mainCats = mainCategories.filter((mc) =>
+      availableProducts.some((p) => p.category === mc.slug)
     );
-    // Combine subcategories with main categories that have products (avoid duplicate slugs)
     const seen = new Set(subcats.map((c) => c.slug));
     const extras = mainCats.filter((c) => !seen.has(c.slug));
     return [...subcats, ...extras];
-  }, []);
+  }, [categories, mainCategories, availableProducts]);
 
   const allBrands = useMemo(() => {
-    const set = new Set(mockProducts.map((p) => p.brand).filter(Boolean));
+    const set = new Set(availableProducts.map((p) => p.brand).filter(Boolean));
     return Array.from(set);
-  }, []);
+  }, [availableProducts]);
 
   const counts = useMemo(() => {
-    const categories = {};
+    const catCounts = {};
     for (const cat of filterCategories) {
-      categories[cat.slug] = mockProducts.filter(
+      catCounts[cat.slug] = availableProducts.filter(
         (p) => p.category === cat.slug || p.subcategory === cat.slug
       ).length;
     }
 
     const brands = {};
     for (const b of allBrands) {
-      brands[b] = mockProducts.filter((p) => p.brand === b).length;
+      brands[b] = availableProducts.filter((p) => p.brand === b).length;
     }
 
     const ratings = {};
     for (const r of [4, 3, 2, 1]) {
-      ratings[r] = mockProducts.filter((p) => p.rating >= r).length;
+      ratings[r] = availableProducts.filter((p) => p.rating >= r).length;
     }
 
     const discounts = {};
     for (const d of [10, 15, 25, 50]) {
-      discounts[d] = mockProducts.filter((p) => p.discountPercent >= d).length;
+      discounts[d] = availableProducts.filter((p) => p.discountPercent >= d).length;
     }
 
     return {
-      categories,
+      categories: catCounts,
       brands,
       ratings,
       discounts,
-      inStock: mockProducts.filter((p) => p.stock > 0).length,
-      deals: mockProducts.filter((p) => p.deal).length,
+      inStock: availableProducts.filter((p) => p.stock > 0).length,
+      deals: availableProducts.filter((p) => p.deal).length,
     };
-  }, [filterCategories, allBrands]);
+  }, [filterCategories, allBrands, availableProducts]);
 
   // Filter & sort products
   const filteredProducts = useMemo(() => {
@@ -129,8 +132,10 @@ export default function ProductListingPage() {
       featuredOnly: featuredOnly || undefined,
       minDiscount: selectedDiscount ?? undefined,
       sortBy,
+      sourceProducts: availableProducts,
     });
   }, [
+    availableProducts,
     selectedCategory,
     selectedBrands,
     searchQuery,

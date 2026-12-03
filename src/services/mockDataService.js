@@ -35,9 +35,10 @@ export function getProducts(options = {}) {
     dealsOnly,
     minDiscount,
     sortBy = 'featured', // 'featured' | 'price-low' | 'price-high' | 'rating' | 'discount'
+    sourceProducts = mockProducts,
   } = options;
 
-  let results = [...mockProducts];
+  let results = [...sourceProducts];
 
   if (category) {
     const cat = category.toLowerCase();

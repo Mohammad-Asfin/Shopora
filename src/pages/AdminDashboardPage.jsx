@@ -19,13 +19,14 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import {
-  getProducts,
-  getCategories,
-  getLowStockProducts,
-} from '../services/mockDataService';
 import { formatINR } from '../utils/pricing';
 import SalesOverviewChart from '../components/admin/SalesOverviewChart';
+import AdminProductsSection from '../components/admin/AdminProductsSection';
+import AdminCategoriesSection from '../components/admin/AdminCategoriesSection';
+import AdminOrdersSection from '../components/admin/AdminOrdersSection';
+import AdminInventorySection from '../components/admin/AdminInventorySection';
+import AdminUsersSection from '../components/admin/AdminUsersSection';
+import AdminAnalyticsSection from '../components/admin/AdminAnalyticsSection';
 import Footer from '../components/layout/Footer';
 
 const LOW_STOCK_THRESHOLD = 5;
@@ -215,7 +216,7 @@ function getInitials(name) {
 export default function AdminDashboardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser, orders, allUsers, darkMode, toggleDarkMode, logout } = useStore();
+  const { currentUser, orders, allUsers, products, categories, darkMode, toggleDarkMode, logout } = useStore();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(() =>
     ALL_TABS.some((t) => t.id === initialTab) ? initialTab : 'dashboard'
@@ -264,17 +265,19 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
-  const products = useMemo(() => getProducts(), []);
-  const categories = useMemo(() => getCategories(), []);
   const lowStockProducts = useMemo(() => {
-    const items = getLowStockProducts(LOW_STOCK_THRESHOLD);
+    const items = products.filter(
+      (p) =>
+        Number(p.stock ?? 0) <= LOW_STOCK_THRESHOLD ||
+        Number(p.adminLowStockAlert ?? 5) <= LOW_STOCK_THRESHOLD
+    );
     return [...items].sort((a, b) => {
       const aUrgency = Math.min(a.stock, a.adminLowStockAlert);
       const bUrgency = Math.min(b.stock, b.adminLowStockAlert);
       if (aUrgency !== bUrgency) return aUrgency - bUrgency;
       return a.stock - b.stock;
     });
-  }, []);
+  }, [products]);
 
   const lowStockPercent = useMemo(() => {
     if (products.length === 0) return 0;
@@ -348,7 +351,9 @@ export default function AdminDashboardPage() {
     const nonCancelled = filteredOrders.filter((o) => o.status !== 'Cancelled');
     const revenue = nonCancelled.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
     const deliveredCount = filteredOrders.filter((o) => o.status === 'Delivered').length;
-    const processingCount = filteredOrders.filter((o) => o.status === 'Processing').length;
+    const processingCount = filteredOrders.filter(
+      (o) => o.status === 'Processing' || o.status === 'Shipped'
+    ).length;
     const cancelledCount = filteredOrders.filter((o) => o.status === 'Cancelled').length;
     return {
       totalOrders: filteredOrders.length,
@@ -660,24 +665,46 @@ export default function AdminDashboardPage() {
                 <div
                   role="dialog"
                   aria-label="Notifications"
-                  className="absolute right-0 top-12 z-30 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg p-3.5 space-y-2.5"
+                  className="absolute right-0 top-12 z-30 w-72 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg p-3.5 space-y-3"
                 >
                   <div className="text-xs font-semibold text-gray-900 dark:text-white">
-                    Stock Alerts
+                    Store Alerts
                   </div>
-                  <p className="text-xs text-gray-600 dark:text-slate-300">
-                    {lowStockProducts.length} catalog products have an alert threshold &le; {LOW_STOCK_THRESHOLD} units.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('low-stock');
-                      setNotifOpen(false);
-                    }}
-                    className="w-full py-1.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
-                  >
-                    View Low Stock
-                  </button>
+                  <div className="space-y-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('low-stock');
+                        setNotifOpen(false);
+                      }}
+                      className="w-full text-left p-2.5 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200/70 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/50 transition"
+                    >
+                      <div className="font-semibold text-red-800 dark:text-red-300">
+                        {lowStockProducts.length} Low-Stock Alert{lowStockProducts.length === 1 ? '' : 's'}
+                      </div>
+                      <div className="text-[11px] text-red-700/80 dark:text-red-300/80 mt-0.5">
+                        Open Inventory Management &rarr;
+                      </div>
+                    </button>
+
+                    {orders.filter((o) => o.status === 'Processing').length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('orders');
+                          setNotifOpen(false);
+                        }}
+                        className="w-full text-left p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition"
+                      >
+                        <div className="font-semibold text-indigo-800 dark:text-indigo-300">
+                          {orders.filter((o) => o.status === 'Processing').length} Order(s) Processing
+                        </div>
+                        <div className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">
+                          Manage Fulfillment &rarr;
+                        </div>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -1135,289 +1162,30 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* ── TAB 2: PRODUCTS (Read-only catalog summary) ─────────────────── */}
-          {activeTab === 'products' && (
-            <section
-              aria-label="Catalog products summary"
-              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-            >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300 border-b border-gray-200 dark:border-slate-800">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Product</th>
-                      <th className="py-3 px-4 font-semibold">Category</th>
-                      <th className="py-3 px-4 font-semibold">Price</th>
-                      <th className="py-3 px-4 font-semibold">Stock</th>
-                      <th className="py-3 px-4 font-semibold">Alert Threshold</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                    {products.map((p) => (
-                      <tr key={p.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5">
-                            <img
-                              src={p.thumbnail}
-                              alt=""
-                              aria-hidden="true"
-                              className="w-8 h-8 rounded object-contain bg-gray-50 dark:bg-slate-800 p-0.5 shrink-0"
-                            />
-                            <span className="font-medium text-gray-900 dark:text-white">
-                              {p.name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 capitalize text-gray-600 dark:text-slate-300">
-                          {p.category}
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-gray-900 dark:text-white">
-                          {formatINR(p.price)}
-                        </td>
-                        <td className="py-3 px-4 text-gray-700 dark:text-slate-200">
-                          {p.stock} units
-                        </td>
-                        <td className="py-3 px-4 text-[#6B7280] dark:text-slate-400">
-                          &le; {p.adminLowStockAlert}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
+          {/* ── TAB 2: PRODUCTS ─────────────────────────────────────────────── */}
+          {activeTab === 'products' && <AdminProductsSection />}
 
           {/* ── TAB 3: CATEGORIES ───────────────────────────────────────────── */}
-          {activeTab === 'categories' && (
-            <section
-              aria-label="Categories summary"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
-            >
-              {categoryRows.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 flex items-center gap-3"
-                >
-                  <img
-                    src={cat.image}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-10 h-10 rounded-lg object-contain bg-gray-50 dark:bg-slate-800 p-1 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                      {cat.name}
-                    </div>
-                    <div className="text-xs text-[#6B7280] dark:text-slate-400">
-                      {cat.productCount} {cat.productCount === 1 ? 'product' : 'products'}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
+          {activeTab === 'categories' && <AdminCategoriesSection />}
 
           {/* ── TAB 4: ORDERS ───────────────────────────────────────────────── */}
-          {activeTab === 'orders' && (
-            <section
-              aria-label="Orders summary"
-              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-            >
-              {filteredOrders.length === 0 ? (
-                <div className="p-10 text-center text-sm text-[#6B7280] dark:text-slate-400">
-                  No orders match the selected date range.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                    <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300 border-b border-gray-200 dark:border-slate-800">
-                      <tr>
-                        <th className="py-3 px-4 font-semibold">Order ID</th>
-                        <th className="py-3 px-4 font-semibold">Date</th>
-                        <th className="py-3 px-4 font-semibold">Status</th>
-                        <th className="py-3 px-4 font-semibold">Payment</th>
-                        <th className="py-3 px-4 font-semibold text-right">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                      {filteredOrders.map((order) => (
-                        <tr key={order.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40">
-                          <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
-                            {order.orderNumber}
-                          </td>
-                          <td className="py-3 px-4 text-gray-600 dark:text-slate-300">
-                            {order.date}
-                          </td>
-                          <td className="py-3 px-4">
-                            <span
-                              className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                STATUS_BADGE_MAP[order.status] ||
-                                'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300'
-                              }`}
-                            >
-                              {order.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-gray-600 dark:text-slate-300">
-                            {order.paymentMethod}
-                          </td>
-                          <td className="py-3 px-4 font-bold text-gray-900 dark:text-white text-right">
-                            {formatINR(order.total)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
+          {activeTab === 'orders' && <AdminOrdersSection filteredOrders={filteredOrders} />}
 
           {/* ── TAB 5: USERS ────────────────────────────────────────────────── */}
-          {activeTab === 'users' && (
-            <section
-              aria-label="Mock users summary"
-              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-            >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300 border-b border-gray-200 dark:border-slate-800">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Name</th>
-                      <th className="py-3 px-4 font-semibold">Email</th>
-                      <th className="py-3 px-4 font-semibold">Role</th>
-                      <th className="py-3 px-4 font-semibold">Joined</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                    {allUsers.map((u) => (
-                      <tr key={u.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-4 font-semibold text-gray-900 dark:text-white">
-                          {u.name}
-                        </td>
-                        <td className="py-3 px-4 text-gray-600 dark:text-slate-300">
-                          {u.email}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                              u.role === 'admin'
-                                ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300'
-                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {u.role || 'customer'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-[#6B7280] dark:text-slate-400">
-                          {u.joinedDate || '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
+          {activeTab === 'users' && <AdminUsersSection />}
 
-          {/* ── TAB 6: LOW STOCK ────────────────────────────────────────────── */}
-          {activeTab === 'low-stock' && (
-            <section
-              aria-label="Low stock products list"
-              className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-            >
-              {lowStockProducts.length === 0 ? (
-                <div className="p-10 text-center text-sm text-[#6B7280] dark:text-slate-400">
-                  No low stock alerts right now.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                    <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-slate-300 border-b border-gray-200 dark:border-slate-800">
-                      <tr>
-                        <th className="py-3 px-4 font-semibold">Product</th>
-                        <th className="py-3 px-4 font-semibold">Category</th>
-                        <th className="py-3 px-4 font-semibold">Catalog Stock</th>
-                        <th className="py-3 px-4 font-semibold">Alert Threshold</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                      {lowStockProducts.map((p) => {
-                        const urgency = getUrgencyLevel(p);
-                        return (
-                          <tr key={p.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40">
-                            <td className="py-3 px-4">
-                              <div className="flex items-center gap-2.5">
-                                <img
-                                  src={p.thumbnail}
-                                  alt=""
-                                  aria-hidden="true"
-                                  className="w-8 h-8 rounded object-contain bg-gray-50 dark:bg-slate-800 p-0.5 shrink-0"
-                                />
-                                <span className="font-medium text-gray-900 dark:text-white">
-                                  {p.name}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 capitalize text-gray-600 dark:text-slate-300">
-                              {p.category}
-                            </td>
-                            <td className="py-3 px-4 font-medium text-gray-800 dark:text-slate-200">
-                              {p.stock} units
-                            </td>
-                            <td className="py-3 px-4">
-                              <span
-                                className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${urgency.badgeClass}`}
-                              >
-                                Alert &le; {p.adminLowStockAlert}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
+          {/* ── TAB 6: LOW STOCK / INVENTORY ────────────────────────────────── */}
+          {activeTab === 'low-stock' && <AdminInventorySection />}
 
           {/* ── TAB 7: ANALYTICS ────────────────────────────────────────────── */}
           {activeTab === 'analytics' && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4">
-                  <div className="text-[13px] font-medium text-[#6B7280] dark:text-slate-400">
-                    Delivered orders
-                  </div>
-                  <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">
-                    {metrics.deliveredCount}
-                  </div>
-                </div>
-                <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4">
-                  <div className="text-[13px] font-medium text-[#6B7280] dark:text-slate-400">
-                    Processing orders
-                  </div>
-                  <div className="text-2xl font-bold text-indigo-700 dark:text-indigo-400 mt-1">
-                    {metrics.processingCount}
-                  </div>
-                </div>
-                <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4">
-                  <div className="text-[13px] font-medium text-[#6B7280] dark:text-slate-400">
-                    Cancelled orders
-                  </div>
-                  <div className="text-2xl font-bold text-red-700 dark:text-red-400 mt-1">
-                    {metrics.cancelledCount}
-                  </div>
-                </div>
-              </div>
-              <SalesOverviewChart
-                orders={filteredOrders}
-                rangeLabel={activeRangeLabel}
-                rangeDays={activeRangeDays}
-              />
-            </div>
+            <AdminAnalyticsSection
+              filteredOrders={filteredOrders}
+              products={products}
+              metrics={metrics}
+              rangeLabel={activeRangeLabel}
+              rangeDays={activeRangeDays}
+            />
           )}
         </main>
       </div>

@@ -5,24 +5,28 @@ import ProductImageGallery from '../components/product/ProductImageGallery';
 import ProductInformation from '../components/product/ProductInformation';
 import ProductCard from '../components/product/ProductCard';
 import Footer from '../components/layout/Footer';
-import {
-  getProductBySlug,
-  getCategoryBySlug,
-  getProducts,
-} from '../services/mockDataService';
+import { useStore } from '../context/StoreContext';
+import { getProducts } from '../services/mockDataService';
 
 export default function ProductDetailsPage() {
   const { slug } = useParams();
-  const product = getProductBySlug(slug);
+  const { products, categories, getProductBySlug } = useStore();
+  const rawProduct = getProductBySlug(slug);
+  const product = rawProduct && rawProduct.isAvailable !== false ? rawProduct : null;
   const [activeTab, setActiveTab] = useState('description');
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
-    const sameCategory = getProducts({ category: product.category }).filter(
-      (p) => p.id !== product.id
-    );
+    const available = products.filter((p) => p.isAvailable !== false);
+    const sameCategory = getProducts({
+      category: product.category,
+      sourceProducts: available,
+    }).filter((p) => p.id !== product.id);
     return sameCategory.slice(0, 4);
-  }, [product]);
+  }, [product, products]);
+
+  const getCategoryBySlug = (catSlug) =>
+    categories.find((c) => c.slug === catSlug) || null;
 
   if (!product) {
     return (
