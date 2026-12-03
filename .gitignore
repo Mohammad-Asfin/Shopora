@@ -1,33 +1,57 @@
 # Root .gitignore for Shopora Project
 
+# Dependencies
+node_modules/
+**/node_modules/
+.npm
+.eslintcache
+
+# Build output
+dist/
+**/dist/
+dist-ssr/
+**/build/
+coverage/
+
+# Vite generated files
+.vite/
+*.timestamp-*.mjs
+
 # Maven build artifacts
 **/target/
 *.class
 
-# Node / Frontend
-**/node_modules/
-**/dist/
-**/build/
-.npm
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
 # Environment and Secret configuration
+.env
+.env.*
+.env.local
+.env.*.local
 **/.env
 **/.env.*
+!.env.example
 !**/.env.example
 **/application-local.properties
 !**/application-local.properties.example
 
-# IDE files
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+pnpm-debug.log*
+.cache/
+*.tmp
+*.temp
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
 .idea/
 *.iml
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.DS_Store
-Thumbs.db
