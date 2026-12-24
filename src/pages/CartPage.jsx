@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronRight, RotateCcw, X, AlertTriangle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { calculateOrderTotals } from '../utils/pricing';
 import CartItemRow from '../components/cart/CartItemRow';
 import CartSummary from '../components/cart/CartSummary';
 import Footer from '../components/layout/Footer';
@@ -22,13 +23,18 @@ export default function CartPage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [confirmClearOpen]);
 
-  // Resolve cart items against mock catalog (skipping any missing product records safely)
+  // Resolve cart items against live catalog (flagging unavailable / out-of-stock / insufficient stock)
   const resolvedItems = useMemo(() => {
     return cart
       .map((item) => {
         const product = getProductById(item.productId);
         if (!product) return null;
-        const safeQty = Math.max(1, Math.min(product.stock || 1, Number(item.quantity) || 1));
+        const requestedQty = Math.max(1, Number(item.quantity) || 1);
+        const isUnavailable = product.isAvailable === false || Number(product.stock) <= 0;
+        const safeQty = isUnavailable
+          ? requestedQty
+          : Math.max(1, Math.min(Number(product.stock), requestedQty));
+        const isInsufficientStock = !isUnavailable && requestedQty > Number(product.stock);
         const cartKey =
           item.cartKey ||
           `${item.productId}::${item.selectedColor || ''}::${item.selectedStorage || ''}`;
@@ -36,6 +42,8 @@ export default function CartPage() {
           cartKey,
           product,
           quantity: safeQty,
+          isUnavailable,
+          isInsufficientStock,
           selectedColor: item.selectedColor || '',
           selectedStorage: item.selectedStorage || '',
         };
@@ -43,20 +51,21 @@ export default function CartPage() {
       .filter(Boolean);
   }, [cart, getProductById]);
 
-  const { subtotal, productSavings } = useMemo(() => {
-    let sellingTotal = 0;
-    let originalTotal = 0;
-    for (const { product, quantity } of resolvedItems) {
-      sellingTotal += Math.round(product.price * quantity);
-      const unitOriginal =
-        product.originalPrice > product.price ? product.originalPrice : product.price;
-      originalTotal += Math.round(unitOriginal * quantity);
-    }
-    return {
-      subtotal: sellingTotal,
-      productSavings: Math.max(0, originalTotal - sellingTotal),
-    };
-  }, [resolvedItems]);
+  const unavailableItems = useMemo(
+    () => resolvedItems.filter((it) => it.isUnavailable),
+    [resolvedItems]
+  );
+
+  const purchasableItems = useMemo(
+    () => resolvedItems.filter((it) => !it.isUnavailable),
+    [resolvedItems]
+  );
+
+  // Single source of truth via pricing.js
+  const { subtotal, productSavings } = useMemo(
+    () => calculateOrderTotals(purchasableItems, null, 'standard'),
+    [purchasableItems]
+  );
 
   function handleRemoveItem(item) {
     removeFromCart(item.cartKey);
@@ -167,6 +176,17 @@ export default function CartPage() {
               </div>
 
               <div className="space-y-3">
+                {unavailableItems.length > 0 && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200"
+                  >
+                    <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <span>
+                      {unavailableItems.length} item{unavailableItems.length === 1 ? ' is' : 's are'} currently out of stock or unavailable and will be excluded from checkout until removed or restocked.
+                    </span>
+                  </div>
+                )}
                 {resolvedItems.map((item) => (
                   <CartItemRow
                     key={item.cartKey}

@@ -93,6 +93,24 @@ export default function OrderSuccessPage() {
               <div className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
                 Placed on {order.date} • {totalItems} {totalItems === 1 ? 'item' : 'items'}
               </div>
+              {order.paymentMethod && (
+                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <span className="text-[11px] font-medium text-gray-600 dark:text-slate-300">
+                    {order.paymentMethod}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      order.paymentStatus === 'mock_confirmed'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {order.paymentStatus === 'mock_confirmed'
+                      ? 'Mock Payment Confirmed'
+                      : 'Payment Pending'}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="sm:text-right">

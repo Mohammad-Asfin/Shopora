@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, ShoppingBag, ArrowRight, CheckCircle2, Zap } from 'lucide-react';
+import { ChevronRight, ShoppingBag, ArrowRight, CheckCircle2, Zap, Loader2, AlertCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { calculateOrderTotals, formatINR } from '../utils/pricing';
 import ShippingAddressSection from '../components/checkout/ShippingAddressSection';
@@ -29,6 +29,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [agreedToTerms, setAgreedToTerms] = useState(true);
   const [formErrors, setFormErrors] = useState({});
+  const [isPlacing, setIsPlacing] = useState(false);
   const submittingRef = useRef(false);
 
   const resolvedItems = useMemo(() => {
@@ -102,6 +103,7 @@ export default function CheckoutPage() {
     }
 
     submittingRef.current = true;
+    setIsPlacing(true);
     setFormErrors({});
 
     const now = new Date();
@@ -118,7 +120,9 @@ export default function CheckoutPage() {
         : `${fmtDate(addDays(now, 3))} – ${fmtDate(addDays(now, 5))}`;
     const todayShort = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
 
-    placeMockOrder(
+    const paymentStatus = selectedPay.id === 'cod' ? 'pending' : 'mock_confirmed';
+
+    const result = placeMockOrder(
       {
         subtotal: totals.subtotal,
         discount: totals.couponDiscount,
@@ -129,6 +133,7 @@ export default function CheckoutPage() {
             ? 'Express Delivery (1–2 days)'
             : 'Standard Delivery (3–5 days)',
         paymentMethod: selectedPay.label,
+        paymentStatus,
         shippingAddress: {
           fullName: selectedAddr.fullName,
           address: selectedAddr.address,
@@ -157,6 +162,15 @@ export default function CheckoutPage() {
       },
       { isBuyNow: isBuyNowMode }
     );
+
+    if (!result?.ok) {
+      submittingRef.current = false;
+      setIsPlacing(false);
+      setFormErrors({
+        cart: result?.error || 'Could not place your order. Please review your cart and try again.',
+      });
+      return;
+    }
 
     navigate('/order-success');
   }
@@ -375,7 +389,13 @@ export default function CheckoutPage() {
                       }}
                       className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                     />
-                    <span>I agree to the Terms &amp; Conditions (Mock Demo)</span>
+                    <span>
+                      I agree to the{' '}
+                      <Link to="/terms" className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium">
+                        Terms &amp; Conditions
+                      </Link>{' '}
+                      (Mock Demo)
+                    </span>
                   </label>
                   {formErrors.terms && (
                     <p role="alert" className="text-[11px] text-red-500">
@@ -384,15 +404,35 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
+                {formErrors.cart && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-start gap-2 text-xs text-red-700 dark:text-red-300"
+                  >
+                    <AlertCircle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{formErrors.cart}</span>
+                  </div>
+                )}
+
                 {/* Place Order Button */}
                 <button
                   type="button"
                   onClick={handlePlaceOrder}
-                  disabled={!canPlaceOrder}
+                  disabled={!canPlaceOrder || isPlacing}
+                  aria-busy={isPlacing}
                   className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 shadow-sm"
                 >
-                  Place Order
-                  <ArrowRight size={15} />
+                  {isPlacing ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      Placing Order...
+                    </>
+                  ) : (
+                    <>
+                      Place Order
+                      <ArrowRight size={15} />
+                    </>
+                  )}
                 </button>
               </aside>
             </div>

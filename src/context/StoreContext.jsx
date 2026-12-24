@@ -549,31 +549,97 @@ export function StoreProvider({ children }) {
     });
   }, []);
 
-  const placeMockOrder = useCallback((orderPayload, options = {}) => {
-    const { isBuyNow = false } = options;
-    const suffix = String(Date.now()).slice(-6);
-    const orderNumber = `#SHO${suffix}`;
-    const newOrder = {
-      id: `order-sho${suffix}`,
-      orderNumber,
-      date: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-      }),
-      status: 'Processing',
-      ...orderPayload,
-    };
-    setOrders((prev) => [newOrder, ...prev]);
-    setLastOrder(newOrder);
-    if (isBuyNow) {
-      setBuyNowItem(null);
-    } else {
-      setCart([]);
-      setAppliedCoupon(null);
-    }
-    return newOrder;
-  }, []);
+  const placeMockOrder = useCallback(
+    (orderPayload, options = {}) => {
+      const { isBuyNow = false } = options;
+      const items = Array.isArray(orderPayload?.items) ? orderPayload.items : [];
+      if (items.length === 0) {
+        return { ok: false, error: 'Cannot place an order with no items.' };
+      }
+
+      // Revalidate inventory and availability against live catalog before committing order
+      const qtyByProductId = new Map();
+      for (const item of items) {
+        const qty = Math.max(1, Math.floor(Number(item.quantity) || 0));
+        qtyByProductId.set(
+          item.productId,
+          (qtyByProductId.get(item.productId) || 0) + qty
+        );
+      }
+
+      for (const [productId, requestedQty] of qtyByProductId.entries()) {
+        const product = products.find((p) => p.id === productId);
+        if (!product || product.isAvailable === false) {
+          return {
+            ok: false,
+            error: 'One or more products in your order are no longer available.',
+          };
+        }
+        if (Number(product.stock) < requestedQty) {
+          return {
+            ok: false,
+            error: `Insufficient stock for "${product.name}". Only ${product.stock} left.`,
+          };
+        }
+      }
+
+      // Generate collision-free order ID & number
+      const existingIds = new Set(orders.map((o) => o.id));
+      let attempt = 0;
+      let suffix = String(Date.now()).slice(-6);
+      let orderId = `order-sho${suffix}`;
+      let orderNumber = `#SHO${suffix}`;
+      while (existingIds.has(orderId) && attempt < 50) {
+        attempt += 1;
+        suffix = `${String(Date.now()).slice(-5)}${Math.floor(Math.random() * 90 + 10)}`;
+        orderId = `order-sho${suffix}`;
+        orderNumber = `#SHO${suffix}`;
+      }
+
+      const nowIso = new Date().toISOString();
+      const newOrder = {
+        id: orderId,
+        orderNumber,
+        createdAt: nowIso,
+        date: new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: '2-digit',
+          year: 'numeric',
+        }),
+        status: 'Processing',
+        paymentStatus: orderPayload?.paymentStatus || 'pending',
+        ...(currentUser?.id ? { userId: currentUser.id } : {}),
+        ...(currentUser?.email ? { customerEmail: currentUser.email } : {}),
+        ...orderPayload,
+      };
+
+      // Atomic stock decrement preserving unrelated product fields & historical order snapshots
+      setProducts((prev) =>
+        prev.map((p) => {
+          const orderedQty = qtyByProductId.get(p.id);
+          if (!orderedQty) return p;
+          return {
+            ...p,
+            stock: Math.max(0, Number(p.stock) - orderedQty),
+            updatedAt: nowIso,
+          };
+        })
+      );
+
+      setOrders((prev) => [newOrder, ...prev]);
+      setLastOrder(newOrder);
+      appendActivity('Placed order', `${orderNumber} (${newOrder.paymentMethod || 'Mock'})`);
+
+      if (isBuyNow) {
+        setBuyNowItem(null);
+      } else {
+        setCart([]);
+        setAppliedCoupon(null);
+      }
+      return { ok: true, order: newOrder };
+    },
+    [products, orders, currentUser, appendActivity]
+  );
 
   // ── Admin Catalog, Category, Order, and User Management ──────────────────
   const getProductById = useCallback(
