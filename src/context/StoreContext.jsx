@@ -61,8 +61,22 @@ export function StoreProvider({ children }) {
     ])
   );
 
-  // Dark mode
-  const [darkMode, setDarkMode] = useState(() => loadJSON('shopora_dark_mode', false));
+  // Dark mode (safe localStorage boolean with system preference fallback)
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      const raw = localStorage.getItem('shopora_dark_mode');
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed === 'boolean') return parsed;
+      }
+    } catch {
+      // ignore malformed stored value
+    }
+    return (
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+    );
+  });
 
   // Mock auth: null = logged out, user object = logged in
   const [currentUser, setCurrentUser] = useState(() => loadJSON('shopora_current_user', null));

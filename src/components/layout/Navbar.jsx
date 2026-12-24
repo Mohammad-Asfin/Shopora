@@ -378,6 +378,25 @@ export default function Navbar() {
             {/* Right controls */}
             <div className="flex items-center gap-1 sm:gap-2 ml-auto md:ml-0 shrink-0">
 
+              {/* Theme toggle – desktop */}
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-pressed={darkMode}
+                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="hidden md:flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-slate-800 transition text-gray-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 focus-visible:outline-2 focus-visible:outline-indigo-500"
+              >
+                {darkMode ? (
+                  <Sun size={18} className="text-amber-400" aria-hidden="true" />
+                ) : (
+                  <Moon size={18} aria-hidden="true" />
+                )}
+                <span className="text-[10px] font-medium text-gray-500 dark:text-slate-400">
+                  {darkMode ? 'Light' : 'Dark'}
+                </span>
+              </button>
+
               {/* Wishlist – desktop only */}
               <Link
                 to="/wishlist"
