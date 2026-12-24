@@ -12,24 +12,6 @@ import { useStore } from '../context/StoreContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/**
- * Countdown to next local midnight — always gives a valid HH:MM:SS.
- */
-function getTimeToMidnight() {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0); // next midnight
-  const diff = Math.max(0, midnight.getTime() - now.getTime());
-  const h = Math.floor(diff / 3_600_000) % 24;
-  const m = Math.floor((diff % 3_600_000) / 60_000);
-  const s = Math.floor((diff % 60_000) / 1_000);
-  return { h, m, s, expired: diff === 0 };
-}
-
-function pad(n) {
-  return String(n).padStart(2, '0');
-}
-
 // ─── Trust bar items ──────────────────────────────────────────────────────────
 const TRUST_ITEMS = [
   {
@@ -73,8 +55,9 @@ const HERO_SLIDES = [
 // ─── Hero Carousel ─────────────────────────────────────────────────────────────
 function HeroCarousel() {
   const [idx, setIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
   const total = HERO_SLIDES.length;
-  const timerRef = useRef(null);
+  const touchStartX = useRef(null);
 
   const goTo = useCallback((i) => {
     setIdx(((i % total) + total) % total);
@@ -83,16 +66,46 @@ function HeroCarousel() {
   const prev = useCallback(() => goTo(idx - 1), [idx, goTo]);
   const next = useCallback(() => goTo(idx + 1), [idx, goTo]);
 
-  // Auto-advance every 5 s
+  // Auto-advance every 6 s unless paused or user prefers reduced motion
   useEffect(() => {
-    timerRef.current = setInterval(next, 5000);
-    return () => clearInterval(timerRef.current);
-  }, [next]);
+    if (paused) return undefined;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return undefined;
+    const id = setInterval(next, 6000);
+    return () => clearInterval(id);
+  }, [next, paused]);
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const diff = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+    if (diff > 45) prev();
+    else if (diff < -45) next();
+    touchStartX.current = null;
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowLeft') prev();
+    if (e.key === 'ArrowRight') next();
+  };
 
   return (
     <section
       aria-label="Featured promotions carousel"
-      className="relative w-full overflow-hidden rounded-2xl min-h-[230px] sm:min-h-[280px] md:aspect-[1440/420]"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="relative w-full overflow-hidden rounded-2xl min-h-[230px] sm:min-h-[280px] md:aspect-[1440/420] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
     >
       {/* Background with gradient */}
       <div className="absolute inset-0 bg-gradient-to-br from-indigo-700 via-indigo-600 to-blue-500">
@@ -173,38 +186,6 @@ function HeroCarousel() {
   );
 }
 
-// ─── Deal Countdown ───────────────────────────────────────────────────────────
-function DealCountdown() {
-  const [time, setTime] = useState(() => getTimeToMidnight());
-
-  useEffect(() => {
-    const id = setInterval(() => setTime(getTimeToMidnight()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  if (time.expired) return null;
-
-  return (
-    <div className="flex items-center gap-1.5" aria-live="polite" aria-atomic="true" aria-label="Deal countdown">
-      {[
-        { value: pad(time.h), label: 'Hours' },
-        { value: pad(time.m), label: 'Mins' },
-        { value: pad(time.s), label: 'Secs' },
-      ].map(({ value, label }, i) => (
-        <React.Fragment key={label}>
-          {i > 0 && <span className="text-red-500 font-bold text-sm">:</span>}
-          <div className="flex flex-col items-center">
-            <span className="bg-red-500 text-white text-sm font-bold w-9 h-9 rounded flex items-center justify-center leading-none tabular-nums">
-              {value}
-            </span>
-            <span className="text-[9px] text-gray-500 mt-0.5">{label}</span>
-          </div>
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
-
 // ─── Section header helper ────────────────────────────────────────────────────
 function SectionHeader({ children, viewAllHref, viewAllLabel = 'View All' }) {
   return (
@@ -225,22 +206,74 @@ function SectionHeader({ children, viewAllHref, viewAllLabel = 'View All' }) {
 
 // ─── Home Page ─────────────────────────────────────────────────────────────────
 export default function HomePage() {
-  const { products, mainCategories } = useStore();
+  const { products, mainCategories, recentlyViewed } = useStore();
   const availableProducts = useMemo(
     () => products.filter((p) => p.isAvailable !== false),
     [products]
   );
 
-  const dealProducts = useMemo(
-    () => availableProducts.filter((p) => p.deal),
-    [availableProducts]
-  );
+  // Filter active, non-expired deals only
+  const dealProducts = useMemo(() => {
+    const now = Date.now();
+    return availableProducts.filter((p) => {
+      if (!p.deal) return false;
+      if (p.dealEndsAt) {
+        const end = new Date(p.dealEndsAt).getTime();
+        if (!Number.isNaN(end) && end < now) return false;
+      }
+      return true;
+    });
+  }, [availableProducts]);
+
+  // Derive earliest real expiry date if present on active deals
+  const activeDealExpiryLabel = useMemo(() => {
+    const futureTimes = dealProducts
+      .map((p) => (p.dealEndsAt ? new Date(p.dealEndsAt).getTime() : NaN))
+      .filter((t) => !Number.isNaN(t) && t > Date.now());
+    if (futureTimes.length === 0) return null;
+    const earliest = new Date(Math.min(...futureTimes));
+    return earliest.toLocaleDateString('en-IN', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }, [dealProducts]);
 
   // Featured = products marked featured that are NOT in deals
   const featuredProducts = useMemo(() => {
     const dealIds = new Set(dealProducts.map((p) => p.id));
     return availableProducts.filter((p) => p.featured && !dealIds.has(p.id));
   }, [availableProducts, dealProducts]);
+
+  // Best Sellers = sorted by reviewCount descending (avoiding duplicates with deals/featured where possible)
+  const bestSellers = useMemo(() => {
+    const usedIds = new Set([
+      ...dealProducts.map((p) => p.id),
+      ...featuredProducts.map((p) => p.id),
+    ]);
+    const pool = availableProducts.filter((p) => !usedIds.has(p.id));
+    const source = pool.length >= 2 ? pool : availableProducts;
+    return [...source]
+      .sort((a, b) => Number(b.reviewCount || 0) - Number(a.reviewCount || 0))
+      .slice(0, 5);
+  }, [availableProducts, dealProducts, featuredProducts]);
+
+  const recentlyViewedProducts = useMemo(
+    () =>
+      (recentlyViewed || [])
+        .map((id) => availableProducts.find((p) => p.id === id))
+        .filter(Boolean)
+        .slice(0, 5),
+    [recentlyViewed, availableProducts]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const map = {};
+    for (const cat of mainCategories) {
+      map[cat.slug] = availableProducts.filter((p) => p.category === cat.slug).length;
+    }
+    return map;
+  }, [mainCategories, availableProducts]);
 
   return (
     <main id="main-content" className="bg-gray-50 dark:bg-slate-950 min-h-screen transition-colors">
@@ -295,6 +328,9 @@ export default function HomePage() {
                 <span className="text-[11px] font-medium text-gray-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 text-center leading-tight transition">
                   {cat.name}
                 </span>
+                <span className="text-[10px] text-gray-400 dark:text-slate-500 leading-none">
+                  {categoryCounts[cat.slug] || 0} items
+                </span>
               </Link>
             ))}
           </div>
@@ -314,7 +350,11 @@ export default function HomePage() {
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <DealCountdown />
+              {activeDealExpiryLabel && (
+                <span className="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 px-2.5 py-1 rounded-lg border border-red-100 dark:border-red-900/50">
+                  Ends {activeDealExpiryLabel}
+                </span>
+              )}
               <Link
                 to="/products?deals=true"
                 className="shrink-0 flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
@@ -362,6 +402,40 @@ export default function HomePage() {
             </div>
           )}
         </section>
+
+        {/* ── F2. Best Sellers ───────────────────────────────────────────── */}
+        {bestSellers.length > 0 && (
+          <section aria-labelledby="section-bestsellers">
+            <SectionHeader viewAllHref="/products?sort=rating" viewAllLabel="View All">
+              <h2 id="section-bestsellers" className="text-base font-bold text-gray-900 dark:text-slate-100">
+                Best Sellers
+              </h2>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">Most popular products by reviews</p>
+            </SectionHeader>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+              {bestSellers.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── F3. Recently Viewed ────────────────────────────────────────── */}
+        {recentlyViewedProducts.length > 0 && (
+          <section aria-labelledby="section-recent">
+            <SectionHeader viewAllHref="/products" viewAllLabel="Browse More">
+              <h2 id="section-recent" className="text-base font-bold text-gray-900 dark:text-slate-100">
+                Recently Viewed
+              </h2>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">Continue where you left off</p>
+            </SectionHeader>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+              {recentlyViewedProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── G. Footer ──────────────────────────────────────────────────── */}
         <Footer />

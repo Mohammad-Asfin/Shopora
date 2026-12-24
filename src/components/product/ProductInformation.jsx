@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Heart, ShoppingCart, Star, Check, Zap } from 'lucide-react';
+import { Heart, ShoppingCart, Star, Check, Zap, Truck } from 'lucide-react';
 import ProductQuantitySelector from './ProductQuantitySelector';
 import { useStore } from '../../context/StoreContext';
+import { FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE, EXPRESS_DELIVERY_FEE } from '../../utils/pricing';
 
 function formatINR(amount) {
   return '₹' + Number(amount).toLocaleString('en-IN');
@@ -41,7 +42,7 @@ function StarRating({ rating, count }) {
 /**
  * ProductInformation – right-hand panel for Screen 3.
  */
-export default function ProductInformation({ product }) {
+export default function ProductInformation({ product, onColorImageChange }) {
   const navigate = useNavigate();
   const { addToCart, toggleWishlist, isInWishlist, setBuyNowItem } = useStore();
   const [quantity, setQuantity] = useState(1);
@@ -163,7 +164,10 @@ export default function ProductInformation({ product }) {
                 <button
                   key={c.name}
                   type="button"
-                  onClick={() => setSelectedColor(c.name)}
+                  onClick={() => {
+                    setSelectedColor(c.name);
+                    if (onColorImageChange) onColorImageChange(c.image || null);
+                  }}
                   aria-label={`Select color ${c.name}`}
                   aria-pressed={active}
                   title={c.name}
@@ -256,6 +260,14 @@ export default function ProductInformation({ product }) {
         >
           <Heart size={18} className={inWishlist ? 'fill-red-500 text-red-500' : ''} />
         </button>
+      </div>
+
+      {/* Delivery Pricing Info (synced with pricing.js) */}
+      <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 flex items-start gap-2.5 text-xs text-gray-700 dark:text-slate-300">
+        <Truck size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
+        <p>
+          <strong>Free standard delivery</strong> on orders of {formatINR(FREE_DELIVERY_THRESHOLD)} or more (otherwise {formatINR(STANDARD_DELIVERY_FEE)}). Express delivery available for {formatINR(EXPRESS_DELIVERY_FEE)} at checkout.
+        </p>
       </div>
 
       {/* Screen 3 Trust Badges */}

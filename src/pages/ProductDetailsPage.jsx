@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, ArrowLeft, PackageX } from 'lucide-react';
 import ProductImageGallery from '../components/product/ProductImageGallery';
@@ -10,10 +10,18 @@ import { getProducts } from '../services/mockDataService';
 
 export default function ProductDetailsPage() {
   const { slug } = useParams();
-  const { products, categories, getProductBySlug } = useStore();
+  const { products, categories, getProductBySlug, recordRecentlyViewed } = useStore();
   const rawProduct = getProductBySlug(slug);
   const product = rawProduct && rawProduct.isAvailable !== false ? rawProduct : null;
   const [activeTab, setActiveTab] = useState('description');
+  const [colorImage, setColorImage] = useState(null);
+
+  useEffect(() => {
+    setColorImage(null);
+    if (product?.id) {
+      recordRecentlyViewed(product.id);
+    }
+  }, [product?.id, recordRecentlyViewed]);
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
@@ -104,10 +112,11 @@ export default function ProductDetailsPage() {
               images={product.images?.length ? product.images : [product.thumbnail]}
               productName={product.name}
               discountPercent={product.discountPercent}
+              overrideImage={colorImage}
             />
           </div>
           <div className="lg:col-span-7">
-            <ProductInformation product={product} />
+            <ProductInformation product={product} onColorImageChange={setColorImage} />
           </div>
         </section>
 

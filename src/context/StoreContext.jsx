@@ -83,6 +83,12 @@ export function StoreProvider({ children }) {
   const [activityLog, setActivityLog] = useState(() =>
     loadJSON('shopora_activity_log', [])
   );
+  const [recentlyViewed, setRecentlyViewed] = useState(() =>
+    loadJSON('shopora_recently_viewed', [])
+  );
+  const [recentSearches, setRecentSearches] = useState(() =>
+    loadJSON('shopora_recent_searches', [])
+  );
   const [userStatuses, setUserStatuses] = useState(() =>
     loadJSON('shopora_user_statuses', {})
   );
@@ -124,6 +130,8 @@ export function StoreProvider({ children }) {
   useEffect(() => saveJSON('shopora_profile_overrides', profileOverrides), [profileOverrides]);
   useEffect(() => saveJSON('shopora_notification_prefs', notificationPrefs), [notificationPrefs]);
   useEffect(() => saveJSON('shopora_activity_log', activityLog), [activityLog]);
+  useEffect(() => saveJSON('shopora_recently_viewed', recentlyViewed), [recentlyViewed]);
+  useEffect(() => saveJSON('shopora_recent_searches', recentSearches), [recentSearches]);
   useEffect(() => saveJSON('shopora_user_statuses', userStatuses), [userStatuses]);
   useEffect(() => saveJSON('shopora_products', products), [products]);
   useEffect(() => saveJSON('shopora_categories', categories), [categories]);
@@ -934,6 +942,27 @@ export function StoreProvider({ children }) {
     [allUsers, userStatuses, appendActivity]
   );
 
+  const recordRecentlyViewed = useCallback((productId) => {
+    if (!productId) return;
+    setRecentlyViewed((prev) => {
+      const filtered = prev.filter((id) => id !== productId);
+      return [productId, ...filtered].slice(0, 8);
+    });
+  }, []);
+
+  const addRecentSearch = useCallback((term) => {
+    const clean = String(term || '').trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const filtered = prev.filter((t) => t.toLowerCase() !== clean.toLowerCase());
+      return [clean, ...filtered].slice(0, 5);
+    });
+  }, []);
+
+  const clearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+  }, []);
+
   const value = useMemo(
     () => ({
       // Cart
@@ -977,6 +1006,11 @@ export function StoreProvider({ children }) {
       deleteCategory,
       updateOrderStatus,
       toggleUserStatus,
+      recentlyViewed,
+      recordRecentlyViewed,
+      recentSearches,
+      addRecentSearch,
+      clearRecentSearches,
       // Coupon, Addresses, Orders
       appliedCoupon,
       setAppliedCoupon,
@@ -991,7 +1025,7 @@ export function StoreProvider({ children }) {
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, updateProfile, changeMockPassword, notificationPrefs, updateNotificationPrefs, activityLog, products, categories, mainCategories, getProductById, getProductBySlug, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, updateOrderStatus, toggleUserStatus, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, updateProfile, changeMockPassword, notificationPrefs, updateNotificationPrefs, activityLog, products, categories, mainCategories, getProductById, getProductBySlug, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, updateOrderStatus, toggleUserStatus, recentlyViewed, recordRecentlyViewed, recentSearches, addRecentSearch, clearRecentSearches, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

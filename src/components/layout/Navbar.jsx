@@ -20,8 +20,10 @@ import {
   LogIn,
   UserPlus,
   LayoutDashboard,
+  Clock,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext.jsx';
+import { formatINR } from '../../utils/pricing.js';
 
 // ─── Category nav items ───────────────────────────────────────────────────────
 const NAV_CATEGORIES = [
@@ -49,10 +51,206 @@ const DRAWER_ITEMS = [
   { label: 'Profile', href: '/account', icon: UserCircle, match: (p, s) => p === '/account' && !s.includes('addresses') },
 ];
 
+function HeaderSearch({
+  id,
+  placeholder,
+  query,
+  setQuery,
+  onSubmitSearch,
+  products,
+  recentSearches,
+  onSelectRecent,
+  onClearRecent,
+  onSelectProduct,
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const trimmed = query.trim().toLowerCase();
+  const suggestions = React.useMemo(() => {
+    if (!trimmed) return [];
+    return products
+      .filter((p) => {
+        if (p.isAvailable === false) return false;
+        return (
+          p.name.toLowerCase().includes(trimmed) ||
+          p.brand.toLowerCase().includes(trimmed) ||
+          p.category.toLowerCase().includes(trimmed) ||
+          (p.subcategory && p.subcategory.toLowerCase().includes(trimmed))
+        );
+      })
+      .slice(0, 5);
+  }, [products, trimmed]);
+
+  const showDropdown = open && (trimmed.length > 0 || recentSearches.length > 0);
+
+  return (
+    <div ref={wrapperRef} className="relative w-full">
+      <form
+        onSubmit={(e) => {
+          onSubmitSearch(e);
+          setOpen(false);
+        }}
+        role="search"
+        className="relative"
+      >
+        <label htmlFor={id} className="sr-only">
+          {placeholder}
+        </label>
+        <input
+          id={id}
+          type="search"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+          autoComplete="off"
+          placeholder={placeholder}
+          className="w-full h-9 pl-4 pr-16 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setOpen(true);
+            }}
+            aria-label="Clear search"
+            className="absolute right-9 top-0 h-9 w-7 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 transition"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="submit"
+          aria-label="Submit search"
+          className="absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+        >
+          <Search size={16} aria-hidden="true" />
+        </button>
+      </form>
+
+      {showDropdown && (
+        <div
+          role="listbox"
+          aria-label="Search suggestions"
+          className="absolute left-0 right-0 top-10 z-50 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden"
+        >
+          {trimmed.length === 0 ? (
+            <div className="p-2">
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-gray-500 dark:text-slate-400">
+                <span>Recent Searches</span>
+                <button
+                  type="button"
+                  onClick={onClearRecent}
+                  className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+              {recentSearches.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => {
+                    onSelectRecent(term);
+                    setOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-xs text-gray-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 rounded-lg transition text-left"
+                >
+                  <Clock size={13} className="text-gray-400 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{term}</span>
+                </button>
+              ))}
+            </div>
+          ) : suggestions.length > 0 ? (
+            <div className="p-1.5">
+              {suggestions.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectProduct(p);
+                    setOpen(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 transition text-left"
+                >
+                  <img
+                    src={p.thumbnail}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-9 h-9 rounded-lg object-contain bg-gray-50 dark:bg-slate-800 p-1 shrink-0"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/images/brand/shopora-mark.svg';
+                    }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">
+                      {p.name}
+                    </p>
+                    <p className="text-[11px] text-gray-500 dark:text-slate-400 capitalize truncate">
+                      {p.brand} &middot; {p.category}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                    {formatINR(p.price)}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={(e) => {
+                  onSubmitSearch(e);
+                  setOpen(false);
+                }}
+                className="w-full mt-1 pt-2 pb-1.5 px-2.5 border-t border-gray-100 dark:border-slate-800 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline text-left"
+              >
+                View all results for &ldquo;{query.trim()}&rdquo;
+              </button>
+            </div>
+          ) : (
+            <div className="px-4 py-5 text-center text-xs text-gray-500 dark:text-slate-400">
+              No matching products found for &ldquo;{query.trim()}&rdquo;.
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { cartCount, wishlistCount, darkMode, toggleDarkMode, currentUser, logout, mainCategories } = useStore();
+  const {
+    cartCount,
+    wishlistCount,
+    darkMode,
+    toggleDarkMode,
+    currentUser,
+    logout,
+    mainCategories,
+    products,
+    recentSearches,
+    addRecentSearch,
+    clearRecentSearches,
+  } = useStore();
 
   const categoryLinks = React.useMemo(() => {
     const staticHead = NAV_CATEGORIES.slice(0, 4);
@@ -99,11 +297,31 @@ export default function Navbar() {
 
   const handleSearch = useCallback(
     (e) => {
-      e.preventDefault();
+      if (e && e.preventDefault) e.preventDefault();
       const q = query.trim();
-      if (q) navigate(`/products?q=${encodeURIComponent(q)}`);
+      if (q) {
+        addRecentSearch(q);
+        navigate(`/products?q=${encodeURIComponent(q)}`);
+      }
     },
-    [query, navigate]
+    [query, navigate, addRecentSearch]
+  );
+
+  const handleSelectRecent = useCallback(
+    (term) => {
+      setQuery(term);
+      addRecentSearch(term);
+      navigate(`/products?q=${encodeURIComponent(term)}`);
+    },
+    [navigate, addRecentSearch]
+  );
+
+  const handleSelectProduct = useCallback(
+    (product) => {
+      addRecentSearch(product.name);
+      navigate(`/products/${product.slug}`);
+    },
+    [navigate, addRecentSearch]
   );
 
   const openDrawer = () => setDrawerOpen(true);
@@ -142,30 +360,20 @@ export default function Navbar() {
             </Link>
 
             {/* Search – desktop */}
-            <form
-              onSubmit={handleSearch}
-              role="search"
-              className="hidden md:flex flex-1 max-w-2xl mx-auto relative"
-            >
-              <label htmlFor="main-search" className="sr-only">
-                Search for products, brands and more
-              </label>
-              <input
+            <div className="hidden md:flex flex-1 max-w-2xl mx-auto">
+              <HeaderSearch
                 id="main-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for products, brands and more..."
-                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                query={query}
+                setQuery={setQuery}
+                onSubmitSearch={handleSearch}
+                products={products}
+                recentSearches={recentSearches}
+                onSelectRecent={handleSelectRecent}
+                onClearRecent={clearRecentSearches}
+                onSelectProduct={handleSelectProduct}
               />
-              <button
-                type="submit"
-                aria-label="Submit search"
-                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-              >
-                <Search size={16} />
-              </button>
-            </form>
+            </div>
 
             {/* Right controls */}
             <div className="flex items-center gap-1 sm:gap-2 ml-auto md:ml-0 shrink-0">
@@ -230,26 +438,18 @@ export default function Navbar() {
 
           {/* Mobile search row */}
           <div className="md:hidden pb-2">
-            <form onSubmit={handleSearch} role="search" className="relative">
-              <label htmlFor="mobile-search" className="sr-only">
-                Search for products
-              </label>
-              <input
-                id="mobile-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search products..."
-                className="w-full h-9 pl-4 pr-10 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
-              />
-              <button
-                type="submit"
-                aria-label="Submit search"
-                className="absolute right-0 top-0 h-9 w-10 flex items-center justify-center text-gray-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-              >
-                <Search size={16} />
-              </button>
-            </form>
+            <HeaderSearch
+              id="mobile-search"
+              placeholder="Search products..."
+              query={query}
+              setQuery={setQuery}
+              onSubmitSearch={handleSearch}
+              products={products}
+              recentSearches={recentSearches}
+              onSelectRecent={handleSelectRecent}
+              onClearRecent={clearRecentSearches}
+              onSelectProduct={handleSelectProduct}
+            />
           </div>
         </div>
 
