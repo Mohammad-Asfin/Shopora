@@ -1,543 +1,595 @@
-# Shopora — Full Stack E-Commerce Platform
+<div align="center">
 
-> **Shop Smart. Live Better.**  
-> A modern e-commerce storefront and administrator console built with **React 18**, **Vite**, and **Tailwind CSS**, paired with a **Spring Boot 3 (Java 21)** REST API backend in `backend/`.
+<img src="public/images/brand/shopora-mark.svg" alt="Shopora Logo" width="76" height="76" />
 
-- **Production URL**: https://shopora-rouge.vercel.app/
-- **GitHub Repository**: https://github.com/Mohammad-Asfin/Shopora.git
-- **Project Status**: Frontend storefront and Admin Console are live in default standalone mock-data mode (`VITE_DATA_SOURCE=mock`) on Vercel; full dual-mode API integration (`VITE_DATA_SOURCE=api`) connects cleanly to the **Spring Boot 3.3.4 + MySQL** backend in `backend/`.
+# 🛍️ Shopora
 
----
+### A Modern Full-Stack E-Commerce Platform
 
-## Table of Contents
+<p>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=0B1020" alt="React 18.3.1" /></a>
+  <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6.1.0-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6.1.0" /></a>
+  <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-3.4.17-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 3.4.17" /></a>
+  <a href="https://reactrouter.com/"><img src="https://img.shields.io/badge/React_Router-6.28.2-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white" alt="React Router 6.28.2" /></a>
+  <a href="https://adoptium.net/"><img src="https://img.shields.io/badge/Java-21_LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21" /></a>
+  <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring_Boot-3.3.4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 3.3.4" /></a>
+  <a href="https://spring.io/projects/spring-security"><img src="https://img.shields.io/badge/Spring_Security-JWT-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white" alt="Spring Security & JWT" /></a>
+  <a href="https://www.mysql.com/"><img src="https://img.shields.io/badge/MySQL-8+-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8+" /></a>
+  <a href="https://flywaydb.org/"><img src="https://img.shields.io/badge/Flyway-Migrations-CC0200?style=for-the-badge&logo=flyway&logoColor=white" alt="Flyway" /></a>
+  <a href="https://maven.apache.org/"><img src="https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven" /></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" /></a>
+  <a href="https://shopora-rouge.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel Live Demo" /></a>
+</p>
 
-1. [Project Overview](#1-project-overview)
-2. [Screenshots and UI Preview](#2-screenshots-and-ui-preview)
-3. [Technology Stack](#3-technology-stack)
-4. [System Architecture](#4-system-architecture)
-5. [Complete Project Folder Structure](#5-complete-project-folder-structure)
-6. [Application Features in Detail](#6-application-features-in-detail)
-7. [Authentication and Authorization](#7-authentication-and-authorization)
-8. [Admin Dashboard Documentation](#8-admin-dashboard-documentation)
-9. [State Management and Data Persistence](#9-state-management-and-data-persistence)
-10. [Backend Documentation](#10-backend-documentation)
-11. [Prerequisites](#11-prerequisites)
-12. [Installation and Setup](#12-installation-and-setup)
-13. [Environment Variables](#13-environment-variables)
-14. [Available npm Scripts](#14-available-npm-scripts)
-15. [Data Verification and Asset Generation](#15-data-verification-and-asset-generation)
-16. [Application Routes](#16-application-routes)
-17. [Testing and Quality Assurance](#17-testing-and-quality-assurance)
-18. [Deployment](#18-deployment)
-19. [Troubleshooting](#19-troubleshooting)
-20. [Security Considerations](#20-security-considerations)
-21. [Future Improvements](#21-future-improvements)
-22. [Contributing](#22-contributing)
-23. [License](#23-license)
-24. [Project Links](#24-project-links)
+<p>
+  <strong>Shopora</strong> is a modern full-stack e-commerce platform designed to deliver a seamless online shopping experience through a responsive storefront, secure authentication, product discovery, shopping cart, checkout, order management, and an administrative dashboard.
+</p>
 
----
+<p>
+  Built with a <strong>React + Vite</strong> frontend, a <strong>Java 21 + Spring Boot 3.3.4</strong> REST API backend, <strong>MySQL</strong> persistence with <strong>Flyway</strong> migrations, stateless <strong>JWT</strong> authentication, and permanent <strong>Mock Mode / API Mode</strong> switching.
+</p>
 
-## 1. Project Overview
+<p>
+  <strong>Author:</strong> Mohammad Asfin &nbsp;|&nbsp;
+  <strong>Frontend:</strong> React + Vite &nbsp;|&nbsp;
+  <strong>Backend:</strong> Java + Spring Boot &nbsp;|&nbsp;
+  <strong>Database:</strong> MySQL &nbsp;|&nbsp;
+  <strong>License:</strong> Not specified
+</p>
 
-**Shopora** is designed for two primary user groups—**customers** browsing and purchasing products, and **administrators** monitoring store performance and catalog inventory.
+<p>
+  <a href="#-7-frontend-setup">🚀 Quick Start</a> &nbsp;•&nbsp;
+  <a href="#-6-project-structure">📁 Project Structure</a> &nbsp;•&nbsp;
+  <a href="#-10-environment-variables">⚙️ Configuration</a> &nbsp;•&nbsp;
+  <a href="#-14-api-documentation">📚 API Documentation</a> &nbsp;•&nbsp;
+  <a href="#-3-screenshots">🖼️ Screenshots</a> &nbsp;•&nbsp;
+  <a href="https://github.com/Mohammad-Asfin/Shopora/issues">🐛 Report Bug</a>
+</p>
 
-### Customer Experience (Working Stateful Mock Operations)
-- **Homepage & Discovery**: Hero banner, category strip, featured deals, top-rated products, and trust badges.
-- **Product Catalog & Search**: Keyword search, category filtering, price range filtering, rating filter, stock filter, sorting, and pagination.
-- **Product Details**: Image gallery, variant selection (color/storage), stock-aware quantity selector, Add to Cart, and Buy Now flow.
-- **Shopping Cart & Wishlist**: Persistent cart and wishlist items, variant-keyed cart rows, stock-capped quantity updates, and promo coupon application.
-- **Checkout & Shipping Addresses**: Multi-step checkout with saved shipping address selection/creation, delivery method selection (standard vs. express), mock payment method selection, and order placement.
-- **Order Confirmation & History**: Order success summary, order history (`My Orders`), and expandable order details.
-- **Customer Authentication**: Dedicated Customer Login (`/login`) and Registration (`/register`) with client-side validation and PBKDF2 mock credential hashing.
-
-### Administrator Experience (Dashboard & Analytics)
-- **Dedicated Admin Portal**: Separate `/admin/login` portal and route-guarded `/admin` console (`AdminGuard`).
-- **Dashboard Overview**: KPI cards, interactive `SalesOverviewChart` line chart, custom date-range picker (`7D`, `30D`, `90D`, `All`, or custom start/end dates), recent orders table, and low-stock alerts.
-- **Catalog & Sales Views**: Sidebar navigation across 7 sections (`Dashboard`, `Products`, `Categories`, `Low Stock`, `Orders`, `Users`, `Analytics`), global search, notifications popover, theme toggle, and admin profile menu.
-- **Mock-Data Scope**: Because `src/config/dataMode.js` is currently set to `'mock'`, catalog mutations, real payment processing, and server-side persistence are simulated locally rather than persisted to MySQL.
+</div>
 
 ---
 
-## 2. Screenshots and UI Preview
-
-Repository visual assets committed in the codebase:
-- **UI Design Reference**: [Shopora E-Commerce UI Design.png](Shopora%20E-Commerce%20UI%20Design.png)
-- **Brand Mark**: [public/images/brand/shopora-mark.svg](public/images/brand/shopora-mark.svg)
-- **Storefront Hero Banner**: [public/images/home/hero-banner.png](public/images/home/hero-banner.png)
+> **Deployment Status:** The React + Vite storefront is live on Vercel at [shopora-rouge.vercel.app](https://shopora-rouge.vercel.app/) running in standalone **Mock Mode** (`VITE_DATA_SOURCE=mock`). The **Spring Boot + MySQL** backend is production-ready in `backend/` with Flyway migrations and a Render blueprint (`render.yaml`), while **live production backend deployment and remote MySQL integration are pending**.
 
 ---
 
-## 3. Technology Stack
+## 📋 Table of Contents
+
+- [1. Project Overview](#-1-project-overview)
+- [2. Features](#-2-features)
+- [3. Screenshots](#-3-screenshots)
+- [4. Technology Stack](#-4-technology-stack)
+- [5. System Architecture](#-5-system-architecture)
+- [6. Project Structure](#-6-project-structure)
+- [7. Frontend Setup](#-7-frontend-setup)
+- [8. Backend Setup](#-8-backend-setup)
+- [9. MySQL Configuration](#-9-mysql-configuration)
+- [10. Environment Variables](#-10-environment-variables)
+- [11. Running Frontend and Backend](#-11-running-frontend-and-backend)
+- [12. Mock Mode vs API Mode](#-12-mock-mode-vs-api-mode)
+- [13. Dummy Data and Database Seeding](#-13-dummy-data-and-database-seeding)
+- [14. API Documentation](#-14-api-documentation)
+- [15. Authentication and Authorization](#-15-authentication-and-authorization)
+- [16. Database Schema](#-16-database-schema)
+- [17. Deployment](#-17-deployment)
+- [18. Testing](#-18-testing)
+- [19. Security](#-19-security)
+- [20. Future Improvements](#-20-future-improvements)
+- [21. Author](#-21-author)
+- [22. License](#-22-license)
+
+---
+
+## 🎯 1. Project Overview
+
+**Shopora** (*"Shop Smart. Live Better."*) serves two distinct user roles:
+
+- **Customers** — Browse products, search and filter catalogs, inspect variants and pricing, save items to a wishlist, manage shipping addresses, complete checkout, track orders, and manage their profile.
+- **Administrators** — Access a protected Admin Console (`/admin`) with dashboard KPIs, revenue charts, custom date-range filtering, low-stock inventory management, product and category CRUD, order fulfillment status updates, and user status controls.
+
+### Dual Data-Source Design
+Shopora permanently preserves **both** standalone offline mock data and full REST API integration:
+- **Mock Mode (`VITE_DATA_SOURCE=mock`)** — Runs out of the box with zero backend using `src/data/*` and browser `localStorage`.
+- **API Mode (`VITE_DATA_SOURCE=api`)** — Connects through `src/services/api/*` (Axios) to the Spring Boot 3.3.4 REST API and MySQL database without modifying or overwriting local mock data.
+
+---
+
+## ✨ 2. Features
+
+### Customer Storefront
+- **Homepage & Discovery**: Promotional hero carousel (touch/swipe & keyboard controls), category strip, Featured Products, Today's Deals with expiry checks, Best Sellers, and Recently Viewed history.
+- **Search & Filtering**: Live header search suggestions (products, brands, categories) with recent search history, URL-synced filters (category, brand, price, rating, discount, availability), sorting, and pagination.
+- **Product Details**: Image gallery with zoom modal, variant selection (color/storage), stock-aware quantity selector, Add to Cart, Buy Now, and Quick View modal.
+- **Cart & Pricing**: Variant-keyed cart rows, live stock validation, coupon support (`SHOPORA10`, `SAVE500`), and unified INR pricing rules (`₹0` delivery ≥ ₹499, `₹49` standard, `₹99` express).
+- **Wishlist & Addresses**: Persistent wishlist and full address book management (add, edit, delete, set default).
+- **Checkout & Orders**: Multi-section checkout with duplicate-submission guard, backend-authoritative order totals (in API mode), collision-free order numbers, Order Success summary, My Orders history, and order cancellation with stock restoration.
+- **Account Experience**: Role-based `/account` hub (`CustomerAccountView` and `AdminAccountView`), profile editing, password change, notification preferences, and local activity log.
+- **Theme & Accessibility**: Complete Light & Dark mode with pre-paint initialization and system preference fallback, skip-to-content link, reduced-motion support, and responsive layouts (`320px`–`1440px`).
+
+### Admin Console (`/admin`)
+- **Dedicated Portal**: Separate `/admin/login` split-screen login and `AdminGuard` role protection.
+- **7 Management Sections**: Dashboard, Products, Categories, Low Stock / Inventory, Orders, Users, and Analytics.
+- **Live CRUD & Sync**: Add/edit/delete products, adjust stock & low-stock alert thresholds, manage categories with safe reassignment, update order fulfillment statuses with lifecycle validation, and activate/deactivate customer accounts.
+- **Analytics & Filtering**: KPI cards, `SalesOverviewChart` revenue chart, custom date-range picker (`7D`, `30D`, `90D`, `All`, or custom dates), actionable notifications, and admin profile menu.
+
+### Backend API (`backend/`)
+- **Authoritative Checkout**: Pessimistic write locks (`findByIdForUpdate`) sorted by product ID to prevent concurrent overselling; server-side pricing and coupon validation.
+- **Historical Order Integrity**: Deleting a product detaches `order_items.product_id` (`ON DELETE SET NULL`) so historical order snapshots remain intact.
+- **Security Hardening**: Stateless JWT authentication, BCrypt hashing, `AuthRateLimitFilter` (30 req/60s per IP on `/api/auth/login` and `/api/auth/register`), active-account checks, and strict production seeding guards.
+- **Flyway & Production Profile**: Non-destructive `V1__initial_schema.sql` migration, `application-prod.properties` with HikariCP pooling, and `ddl-auto=validate`.
+
+---
+
+## 🖼️ 3. Screenshots
+
+### Committed Design Reference & Storefront Assets
+
+| UI Design Reference | Homepage Hero Banner |
+| :---: | :---: |
+| ![Shopora UI Design Reference](Shopora%20E-Commerce%20UI%20Design.png) | ![Shopora Hero Banner](public/images/home/hero-banner.png) |
+
+> **Adding Live App Screenshots:** Dedicated runtime screenshots (storefront, product details, checkout, dark mode, and Admin Console) are not yet committed to the repository. To add them later:
+> 1. Capture PNG screenshots in a new `docs/screenshots/` folder (e.g., `home-light.png`, `home-dark.png`, `admin-dashboard.png`).
+> 2. Embed them here using relative paths such as `![Homepage](docs/screenshots/home-light.png)`.
+
+---
+
+## 🧰 4. Technology Stack
 
 ### Frontend (Repository Root)
-- **UI Library**: React `^18.3.1`, React DOM `^18.3.1`
-- **Build Tool**: Vite `^6.1.0` with `@vitejs/plugin-react` `^4.3.4`
-- **Language**: JavaScript (ES Modules, JSX)
-- **Routing**: `react-router-dom` `^6.28.2`
-- **Styling**: Tailwind CSS `^3.4.17`, PostCSS `^8.4.49`, Autoprefixer `^10.4.20`
-- **Icons**: `lucide-react` `^0.475.0`
-- **HTTP Client (installed for future API integration)**: `axios` `^1.7.9`
-- **State & Persistence**: React Context API (`StoreContext`), browser `localStorage`
-- **Client Mock Auth**: Web Crypto API (`crypto.subtle` PBKDF2 with SHA-256)
-- **Asset Tooling**: `sharp` `^0.35.5` (used by `scripts/generate-assets.js`)
+| Technology | Version | Purpose |
+| :--- | :--- | :--- |
+| React | `^18.3.1` | Component UI library |
+| Vite | `^6.1.0` | Dev server & production bundler |
+| Tailwind CSS | `^3.4.17` | Utility-first styling & `class` dark mode |
+| React Router DOM | `^6.28.2` | Client-side routing & route guards |
+| Axios | `^1.7.9` | Centralized HTTP client for API mode |
+| Lucide React | `^0.475.0` | UI icon system |
+| Web Crypto API | Built-in | PBKDF2 mock credential hashing (Mock Mode) |
+| Sharp | `^0.35.5` | Local asset generation script (`scripts/generate-assets.js`) |
 
-### Backend (`backend/` — Standalone Spring Boot API)
-- **Language**: Java 21 LTS
-- **Framework**: Spring Boot `3.3.4` (`spring-boot-starter-web`, `data-jpa`, `security`, `validation`)
-- **Build System**: Maven (`pom.xml`)
-- **Database & ORM**: MySQL (`mysql-connector-j`), Spring Data JPA / Hibernate
-- **Authentication**: Stateless JWT via `jjwt` `0.12.6` (`jjwt-api`, `jjwt-impl`, `jjwt-jackson`) and `BCryptPasswordEncoder`
-- **API Docs**: Springdoc OpenAPI / Swagger UI `2.6.0`
-- **Testing**: `spring-boot-starter-test`, `spring-security-test`, H2 in-memory database (`com.h2database:h2`)
-
-> **Dual-Mode Integration**: Shopora permanently supports **both** `mock` mode (standalone offline `localStorage`, zero backend needed) and `api` mode (Spring Boot 3.3.4 + MySQL REST API via `src/services/api/*`). Switch anytime using `VITE_DATA_SOURCE=mock|api` or the footer mode switcher without deleting or overwriting local mock data.
+### Backend (`backend/`)
+| Technology | Version | Purpose |
+| :--- | :--- | :--- |
+| Java | `21 LTS` | Backend runtime |
+| Spring Boot | `3.3.4` | Web, Data JPA, Security, Validation |
+| Spring Security + JJWT | `0.12.6` | Stateless JWT authentication & RBAC |
+| MySQL Connector/J | Managed | Production & local MySQL 8+ driver |
+| Flyway (`core` + `mysql`) | Managed | Versioned non-destructive SQL migrations |
+| Springdoc OpenAPI | `2.6.0` | Swagger UI (disabled in `prod` by default) |
+| Maven | `3.9+` | Dependency management & packaging |
+| H2 Database | Test scope | Isolated in-memory DB for JUnit/MockMvc tests |
+| Docker | Multi-stage | Eclipse Temurin 21 JRE container build |
 
 ---
 
-## 4. System Architecture
+## 🏗️ 5. System Architecture
 
-```mermaid
-flowchart LR
-    U["Browser (Customer / Admin)"] --> R["React 18 + React Router (src/App.jsx)"]
-    R --> C["StoreContext (src/context/StoreContext.jsx)"]
-    C --> LS["Browser localStorage (shopora_*)"]
-    C --> M["Mock Data & Services (src/data/*, src/services/mockDataService.js)"]
-    C --> A["Mock Auth (src/utils/mockAuth.js - Web Crypto PBKDF2)"]
-
-    subgraph Future["Backend API (backend/ - Not Yet Connected to Frontend)"]
-        SB["Spring Boot 3.3.4 REST Controllers"] --> SEC["Spring Security + JWT Filter"]
-        SB --> SRV["Service Layer (@Transactional)"]
-        SRV --> JPA["Spring Data JPA Repositories"]
-        JPA --> DB[("MySQL (ecom_db)")]
-    end
-
-    M -. "Planned API mode (src/config/dataMode.js)" .-> SB
+```text
+React + Vite Frontend (src/pages/, src/components/, StoreContext)
+        │
+        ├── Mock Mode (default) ──▶ src/data/* + mockAuth.js + localStorage (offline)
+        │
+        └── API Mode ─────────────▶ Centralized API Service Layer (src/services/api/*)
+                                            │
+                                            ▼
+                                 Spring Boot REST API (Controllers)
+                                            │
+                                            ▼
+                             Spring Security + AuthRateLimitFilter + JWT
+                                            │
+                                            ▼
+                                 Service Layer (@Transactional, PricingRules)
+                                            │
+                                            ▼
+                                 Spring Data JPA (Repositories & Locks)
+                                            │
+                                            ▼
+                                 MySQL Database (Flyway V1 Schema)
 ```
 
-- **Frontend Architecture**: Single-page application (`index.html` → `src/main.jsx` → `src/App.jsx`) with `StoreProvider` wrapping the router. UI layout uses `Navbar` (hidden in the admin shell on `/admin` for admins and on `/admin/login`), page components in `src/pages/`, and `Footer`.
-- **Backend Architecture**: Layered Spring Boot REST API (`controller` → `service` → `repository` → `entity`) using DTO request/response models, `GlobalExceptionHandler`, and stateless JWT authentication.
-
 ---
 
-## 5. Complete Project Folder Structure
+## 📁 6. Project Structure
 
 ```text
 Shopora/
-├── .gitignore                          # Git ignore rules (node_modules, dist, .env*, logs, .vite)
-├── README.md                           # Project documentation
-├── Shopora E-Commerce UI Design.png    # UI design reference image
-├── index.html                          # Vite HTML entry point
-├── package.json                        # Frontend dependencies and npm scripts
-├── package-lock.json                   # Locked npm dependency tree
-├── postcss.config.js                   # PostCSS configuration
-├── tailwind.config.js                  # Tailwind CSS configuration (darkMode: class)
-├── vercel.json                         # Vercel SPA rewrite rules
-├── vite.config.js                      # Vite configuration (port 5173, host: true)
-├── public/
-│   ├── favicon.svg
-│   └── images/
-│       ├── brand/                      # shopora-mark.svg
-│       ├── categories/                 # 13 category SVG icons
-│       ├── home/                       # hero-banner.png and trust-*.svg badges
-│       ├── products/                   # Product PNG images
-│       └── users/                      # User avatar images
+├── .env.example                            # Frontend env template (VITE_DATA_SOURCE, VITE_API_BASE_URL)
+├── .gitignore                              # Excludes node_modules, dist, .env*, application-local.properties
+├── README.md                               # Project documentation
+├── render.yaml                             # Render Docker deployment blueprint (backend)
+├── vercel.json                             # Vercel SPA rewrite configuration
+├── package.json                            # Frontend scripts & dependencies
+├── vite.config.js                          # Vite dev server (port 5173) & build config
+├── tailwind.config.js                      # Tailwind config (darkMode: 'class')
+├── Shopora E-Commerce UI Design.png        # Reference UI design sheet
+├── public/images/                          # Brand mark, hero banner, trust, category, product & user assets
 ├── scripts/
-│   ├── generate-assets.js              # Generates SVG/PNG placeholder assets using sharp
-│   └── verify-data.js                  # Validates mock data counts and public/ asset paths
+│   ├── generate-assets.js                  # Generates placeholder PNG/SVG assets with sharp
+│   └── verify-data.js                      # Verifies mock dataset integrity & public/ asset paths
 ├── src/
-│   ├── App.jsx                         # Route definitions and AdminGuard
-│   ├── main.jsx                        # React root mount with BrowserRouter & StoreProvider
-│   ├── index.css                       # Tailwind directives and global styles
-│   ├── config/
-│   │   └── dataMode.js                 # DATA_SOURCE ('mock' | 'api') and apiBaseUrl
-│   ├── context/
-│   │   └── StoreContext.jsx            # Global cart, wishlist, auth, orders, addresses, theme state
-│   ├── data/
-│   │   ├── addresses.js                # Initial mock shipping addresses
-│   │   ├── categories.js               # 13 product categories
-│   │   ├── orders.js                   # Initial mock orders
-│   │   ├── products.js                 # 13 catalog products with specs/variants
-│   │   └── users.js                    # Mock customer/admin user definitions
+│   ├── App.jsx                             # Lazy-loaded routes, AdminGuard & ApiStatusBanner
+│   ├── config/dataMode.js                  # Permanent 'mock' | 'api' resolution & override helpers
+│   ├── context/StoreContext.jsx            # Unified state store for Mock Mode and API Mode
+│   ├── data/                               # Original preserved mock datasets (products, categories, orders, users, addresses)
 │   ├── services/
-│   │   └── mockDataService.js          # Query helpers for products, categories, deals, low-stock
-│   ├── utils/
-│   │   ├── addressValidation.js        # Shipping address form validation
-│   │   ├── mockAuth.js                 # Web Crypto PBKDF2 salt/hash & constant-time verification
-│   │   └── pricing.js                  # INR formatting, delivery fees, and coupon math
-│   ├── components/
-│   │   ├── admin/                      # SalesOverviewChart.jsx
-│   │   ├── auth/                       # AuthIllustration.jsx (shared split-screen visual)
-│   │   ├── cart/                       # CartItemRow.jsx, CartSummary.jsx
-│   │   ├── checkout/                   # PaymentMethodSection.jsx, ShippingAddressSection.jsx
-│   │   ├── layout/                     # Navbar.jsx, Footer.jsx
-│   │   ├── orders/                     # OrderDetailsPanel.jsx
-│   │   └── product/                    # ProductCard, ProductFilters, ProductImageGallery, etc.
-│   └── pages/
-│       ├── HomePage.jsx
-│       ├── ProductListingPage.jsx
-│       ├── ProductDetailsPage.jsx
-│       ├── CartPage.jsx
-│       ├── CheckoutPage.jsx
-│       ├── OrderSuccessPage.jsx
-│       ├── MyOrdersPage.jsx
-│       ├── WishlistPage.jsx
-│       ├── AddressBookPage.jsx
-│       ├── LoginPage.jsx
-│       ├── RegisterPage.jsx
-│       ├── AccountPage.jsx             # My Account hub (/account)
-│       ├── InfoPages.jsx               # ContactPage, TermsPage, PrivacyPage, NotFoundPage
-│       ├── AdminLoginPage.jsx
-│       └── AdminDashboardPage.jsx
+│   │   ├── mockDataService.js              # Mock mode catalog queries
+│   │   └── api/                            # Axios client, DTO adapters & 8 module API services
+│   ├── utils/                              # pricing.js, mockAuth.js, addressValidation.js, accountHelpers.js
+│   ├── components/                         # account/, admin/, auth/, cart/, checkout/, layout/, orders/, product/
+│   └── pages/                              # Storefront, auth, account, orders, info & Admin Console pages
 └── backend/
-    ├── Dockerfile                      # Multi-stage Maven + Eclipse Temurin 21 JRE build
-    ├── .dockerignore
-    ├── pom.xml                         # Spring Boot 3.3.4 Maven build
+    ├── Dockerfile                          # Multi-stage JDK 21 build + non-root JRE 21 runtime
+    ├── pom.xml                             # Spring Boot 3.3.4 + Flyway + JJWT + MySQL Maven config
     └── src/
         ├── main/java/com/shopora/
-        │   ├── ShoporaApplication.java
-        │   ├── config/                 # DataInitializer, OpenApiConfig
-        │   ├── controller/             # 10 REST controllers
-        │   ├── dto/                    # Request/Response DTOs
-        │   ├── entity/                 # JPA entities & enums
-        │   ├── exception/              # GlobalExceptionHandler & custom exceptions
-        │   ├── repository/             # Spring Data JPA repositories
-        │   ├── security/               # SecurityConfig, JwtTokenProvider, JwtAuthenticationFilter
-        │   └── service/                # Business services
+        │   ├── config/                     # DataInitializer (profile-gated), OpenApiConfig
+        │   ├── controller/                 # 9 REST controllers
+        │   ├── dto/                        # Request/Response DTOs with Bean Validation
+        │   ├── entity/                     # JPA entities & enums
+        │   ├── exception/                  # GlobalExceptionHandler & custom exceptions
+        │   ├── repository/                 # Spring Data JPA repositories & pessimistic locks
+        │   ├── security/                   # SecurityConfig, JwtTokenProvider, JwtAuthenticationFilter, AuthRateLimitFilter
+        │   └── service/                    # Business services & PricingRules
         ├── main/resources/
-        │   ├── application.properties
-        │   └── application-local.properties.example
+        │   ├── application.properties              # Base/local defaults (seed disabled unless opted in)
+        │   ├── application-prod.properties         # Strict prod profile (MySQL, Flyway, validate, no seed)
+        │   ├── application-local.properties.example # Local DB template (copy & fill locally)
+        │   └── db/migration/
+        │       └── V1__initial_schema.sql          # Flyway non-destructive initial MySQL schema
         └── test/
-            ├── java/com/shopora/       # 5 JUnit test classes
-            └── resources/application-test.properties
+            ├── java/com/shopora/           # Auth, Cart, Order, Product & ShoporaIntegrationTest
+            └── resources/application-test.properties # H2 test config
 ```
 
 ---
 
-## 6. Application Features in Detail
+## 💻 7. Frontend Setup
 
-- **Product Discovery & Filtering (`HomePage.jsx`, `ProductListingPage.jsx`, `ProductFilters.jsx`, `ProductListingToolbar.jsx`, `ProductPagination.jsx`)**:
-  - Category links, search queries (`/products?q=...`), deals (`/products?deals=true`), sorting (`/products?sort=newest|bestsellers`), and URL-driven filter state.
-- **Product Details & Variants (`ProductDetailsPage.jsx`, `ProductImageGallery.jsx`, `ProductInformation.jsx`, `ProductQuantitySelector.jsx`)**:
-  - Displays multi-image gallery, pricing/discount percentage, color/storage variant selection, stock-bounded quantity picker, Add to Cart, and isolated Buy Now checkout (`buyNowItem` in `StoreContext`).
-- **Cart & Coupon Calculation (`CartPage.jsx`, `CartItemRow.jsx`, `CartSummary.jsx`, `src/utils/pricing.js`)**:
-  - Cart items are keyed by `productId::selectedColor::selectedStorage` and clamped to `maxStock`.
-  - Free delivery applies at subtotal `>= ₹499` (otherwise `₹49` standard or `₹99` express).
-  - Mock coupons supported in `MOCK_COUPONS`: `SHOPORA10` (10% off up to ₹5,000 on ₹1,000+) and `SAVE500` (₹500 off on ₹2,000+).
-- **Checkout & Addresses (`CheckoutPage.jsx`, `ShippingAddressSection.jsx`, `PaymentMethodSection.jsx`, `AddressBookPage.jsx`)**:
-  - Validated shipping address selection/creation (`addressValidation.js`), delivery speed selection, mock payment method selection, order creation into `StoreContext`, and navigation to `/order-success`.
-- **Orders & Wishlist (`MyOrdersPage.jsx`, `OrderDetailsPanel.jsx`, `OrderSuccessPage.jsx`, `WishlistPage.jsx`)**:
-  - Wishlist toggles persist across sessions; `MyOrdersPage` displays placed and mock orders with expandable details.
-- **Dark Mode & Responsive Navigation (`Navbar.jsx`, `StoreContext.jsx`)**:
-  - `darkMode` toggles the `dark` class on `document.documentElement`; `Navbar` includes desktop search, category bar, and an accessible mobile slide-out drawer.
+### Prerequisites
+- **Node.js** (v18+ / v22 LTS recommended) and **npm**
+- **Git**
 
----
-
-## 7. Authentication and Authorization
-
-Shopora separates customer and administrator authentication into dedicated portals:
-
-| Portal | Route | Purpose |
-|---|---|---|
-| Customer Login | `/login` | Customer sign-in (`requiredRole: 'customer'`) |
-| Customer Registration | `/register` | Customer account registration |
-| Admin Login | `/admin/login` | Administrator sign-in (`requiredRole: 'admin'`) |
-| Admin Dashboard | `/admin` | Protected Admin Console (`AdminGuard`) |
-
-- **Role Separation**:
-  - `LoginPage.jsx` enforces `requiredRole: 'customer'` and rejects admin credentials on the customer form. If an admin is already signed in and visits `/login`, it shows `You're Signed In` with a `Go to Admin Console` link and `Sign out to switch accounts` button.
-  - `AdminLoginPage.jsx` enforces `requiredRole: 'admin'` and rejects customer credentials. If a customer is already signed in and visits `/admin/login`, it displays `Customer Session Active` without exposing the admin sign-in form.
-- **Route Protection (`AdminGuard` in `src/App.jsx`)**:
-  - Unauthenticated visits to `/admin` redirect to `/admin/login`.
-  - Authenticated non-admin users receive `AdminAccessDenied`.
-- **PBKDF2 Mock Credential Handling (`src/utils/mockAuth.js`)**:
-  - Uses Web Crypto `PBKDF2` (`SHA-256`, `100,000` iterations, `16`-byte random salt, `256`-bit derived hash) with constant-time byte comparison (`constantTimeEqual`).
-  - Plaintext passwords are never stored in `localStorage`; `sanitizeUser` strips `passwordSalt` and `passwordHash` before storing `shopora_current_user`.
-- **Accessibility & Session**:
-  - Password fields include accessible show/hide toggles (`aria-label`, `aria-pressed`), inline field alerts, and `Sign Out` clears `currentUser` while preserving cart, wishlist, addresses, and orders.
-
-> **Important Security Notice**: Frontend mock authentication in `src/utils/mockAuth.js` is strictly for standalone client-side simulation and is **not** a replacement for production server-side authentication.
-
----
-
-## 8. Admin Dashboard Documentation
-
-Located in `src/pages/AdminDashboardPage.jsx`:
-- **Sidebar Navigation (7 Sections)**: `Dashboard`, `Products`, `Categories`, `Low Stock`, `Orders`, `Users`, and `Analytics`.
-- **KPI Cards & Revenue Calculation**: Displays computed store metrics, order counts, and revenue based on the active date-range filter.
-- **Sales Overview Line Chart (`src/components/admin/SalesOverviewChart.jsx`)**: Interactive SVG/chart visualization paired with date presets (`7D`, `30D`, `90D`, `All`) and a custom start/end date-range picker.
-- **Operational Tables & Controls**: Recent Orders table, Low Stock Products urgency indicators (`LOW_STOCK_THRESHOLD = 5`), top-bar search, notifications popover, light/dark mode toggle, and bottom/header admin profile menu with `Back to Storefront` and `Sign Out`.
-- **Limitations**: Data comes from `mockDataService.js` and `StoreContext` mock orders/users; changes are not synced to a live backend database.
-
----
-
-## 9. State Management and Data Persistence
-
-All client state is managed in `src/context/StoreContext.jsx` and persisted to `localStorage`:
-
-| Storage Key | Managed By | Purpose |
-|---|---|---|
-| `shopora_cart` | `StoreContext` | Cart items (`productId`, `quantity`, variants) |
-| `shopora_wishlist` | `StoreContext` | Saved wishlist product IDs |
-| `shopora_dark_mode` | `StoreContext` | Light/dark theme boolean |
-| `shopora_current_user` | `StoreContext` | Sanitized active user session (`null` when signed out) |
-| `shopora_registered_users` | `StoreContext` | Registered customer records (`passwordSalt`, `passwordHash`) |
-| `shopora_coupon` | `StoreContext` | Applied coupon code |
-| `shopora_addresses` | `StoreContext` | Saved shipping addresses |
-| `shopora_orders` | `StoreContext` | Customer/mock order history |
-| `shopora_last_order` | `StoreContext` | Most recent order for `/order-success` |
-| `shopora_remember_email` | `LoginPage` | Optional remembered login email |
-
-- `buyNowItem` is stored in React state only (not persisted to `localStorage`) to isolate direct purchases from the main cart.
-- `logout()` resets `currentUser` to `null` while preserving cart, wishlist, addresses, and orders.
-
----
-
-## 10. Backend Documentation
-
-The `backend/` directory contains a standalone **Spring Boot 3.3.4** (Java 21) REST API configured for MySQL (`ecom_db`) with stateless JWT security and Swagger UI (`/swagger-ui/index.html`).
-
-### Verified Backend Controllers & Endpoints
-
-| Controller | Base Path | Verified Endpoints | Access |
-|---|---|---|---|
-| `HealthController` | `/api` | `GET /health` | Public |
-| `AuthController` | `/api/auth` | `POST /register`, `POST /login`, `GET /me`, `PUT /profile`, `PUT /password` | Public (`register`, `login` rate-limited), Authenticated (`me`, `profile`, `password`) |
-| `ProductController` | `/api` | `GET /products`, `GET /products/all`, `GET /products/{id}`, `GET /products/slug/{slug}`, `GET /products/{id}/image`, `GET /products/search`, `GET /products/deals`, `GET /products/featured`, `GET /products/brands`, `POST /products`, `POST /products/json`, `PUT /products/{id}`, `PUT /products/{id}/json`, `PATCH /products/{id}/stock`, `DELETE /products/{id}` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `PATCH`, `DELETE`) |
-| `CategoryController` | `/api/categories` | `GET /`, `GET /{id}`, `GET /slug/{slug}`, `POST /`, `PUT /{id}`, `DELETE /{id}?reassignToId=...` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `DELETE`) |
-| `CartController` | `/api/cart` | `GET /?couponCode=...`, `POST /items`, `PUT /items/{itemId}`, `DELETE /items/{itemId}`, `DELETE /` | Authenticated (variant-aware, aggregated stock validation) |
-| `OrderController` | `/api/orders` | `POST /checkout`, `GET /`, `GET /my-orders`, `GET /{id}`, `GET /track/{orderNumber}`, `POST /{id}/cancel` | Authenticated (authoritative pricing, pessimistic locks, honest `paymentStatus`) |
-| `AddressController` | `/api/addresses` | `GET /`, `POST /`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/default` | Authenticated (owner-isolated) |
-| `WishlistController` | `/api/wishlist` | `GET /`, `POST /{productId}`, `DELETE /{productId}`, `GET /check/{productId}` | Authenticated |
-| `AdminController` | `/api/admin` | `GET /dashboard?startDate=...&endDate=...`, `GET /orders`, `PUT /orders/{id}/status`, `GET /low-stock`, `GET /users`, `PUT /users/{id}/status` | `ROLE_ADMIN` |
-
-- **Security (`SecurityConfig.java`, `AuthRateLimitFilter.java`)**: Stateless JWT sessions, `BCryptPasswordEncoder`, `JwtAuthenticationFilter` (rejects disabled accounts), `AuthRateLimitFilter` (30 req/60s per IP on `/api/auth/login` and `/api/auth/register`), `JwtAuthEntryPoint`, and CORS configured via `shopora.cors.allowed-origins`.
-- **Pricing & Checkout Reliability (`PricingRules.java`, `OrderService.java`)**: Authoritative server-side delivery fee (`₹0` ≥ ₹499, `₹49` standard, `₹99` express) and coupons (`SHOPORA10`, `SAVE500`), pessimistic write locks (`findByIdForUpdate`) sorted by product ID to prevent overselling, collision-checked order numbers, historical `OrderItem` snapshot preservation on product deletion, status transition enforcement, and automatic stock restore on cancellation. Simulated/mock payments are recorded as `MOCK_DEMO` (COD as `PENDING`), never `PAID`.
-- **Seeding (`DataInitializer.java`)**: Profile-gated to `@Profile({"local", "dev", "test"})` and `shopora.seed.enabled=true` (disabled by default in production); idempotent per natural key (`email`, `slug`, `orderNumber`).
-- **Frontend Integration Status**: Connected via `src/services/api/*` and `StoreContext.jsx` when `VITE_DATA_SOURCE=api` (or footer Data Mode toggle).
-
----
-
-## 11. Prerequisites
-
-- **Frontend**: Node.js (LTS recommended) and `npm`
-- **Backend (optional, for running `backend/`)**: Java 21 LTS, Maven 3.9+, MySQL 8+
-- **Version Control**: Git
-
----
-
-## 12. Installation and Setup
-
-### Clone the Repository
+### Install & Start
 
 ```bash
 git clone https://github.com/Mohammad-Asfin/Shopora.git
 cd Shopora
-```
 
-### Frontend Installation & Run (from `D:\Java Full Stack\Shopora`)
-
-```bash
 # Install dependencies
 npm install
 
-# Start Vite development server (http://localhost:5173)
+# Start Vite dev server (http://localhost:5173)
 npm run dev
+```
 
+### Build & Verify
+
+```bash
 # Build production bundle into dist/
 npm run build
 
 # Preview production build locally (http://localhost:4173)
 npm run preview
 
-# Verify mock data and static assets
+# Validate mock catalog data & image asset paths
 node scripts/verify-data.js
 ```
 
-### Backend Setup (Optional — `backend/`)
+> **Windows Note (PowerShell):** Run all frontend commands directly from the repository root (`D:\Java Full Stack\Shopora`). Use `;` instead of `&&` when chaining commands in PowerShell 5.1.
 
-1. Copy `backend/src/main/resources/application-local.properties.example` to `backend/src/main/resources/application-local.properties` and set your local MySQL credentials.
-2. Ensure MySQL is running on port `3306` (`createDatabaseIfNotExist=true` creates `ecom_db` automatically).
-3. Start Spring Boot:
+---
 
+## ☕ 8. Backend Setup
+
+### Prerequisites
+- **Java 21 LTS**
+- **Maven 3.9+**
+- **MySQL 8+**
+
+### Configure & Run Locally
+
+**macOS / Linux:**
+```bash
+cd backend
+cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
+# Edit application-local.properties with your local MySQL password and JWT secret
+mvn spring-boot:run
+```
+
+**Windows (PowerShell):**
+```powershell
+cd backend
+Copy-Item src\main\resources\application-local.properties.example src\main\resources\application-local.properties
+# Edit application-local.properties with your local MySQL password and JWT secret
+mvn spring-boot:run
+```
+
+The backend runs at `http://localhost:8080`. Check health at `http://localhost:8080/api/health`.
+
+---
+
+## 🗄️ 9. MySQL Configuration
+
+1. Start your local MySQL 8+ service on port `3306`.
+2. In local development (`application-local.properties`), `createDatabaseIfNotExist=true` automatically creates `ecom_db` on first startup:
+   ```properties
+   spring.datasource.url=jdbc:mysql://localhost:3306/ecom_db?createDatabaseIfNotExist=true&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true
+   spring.datasource.username=root
+   spring.datasource.password=YOUR_LOCAL_MYSQL_PASSWORD
+   ```
+3. In **production**, create the MySQL database through your managed provider and pass `DB_URL` with SSL enabled (e.g., `sslMode=REQUIRED`). Production uses Flyway (`spring.flyway.enabled=true`) and `spring.jpa.hibernate.ddl-auto=validate` — it **never** drops or recreates tables.
+
+---
+
+## ⚙️ 10. Environment Variables
+
+### Frontend (`.env.example` → `.env.local`)
+
+| Variable | Description | Default | Example |
+| :--- | :--- | :--- | :--- |
+| `VITE_DATA_SOURCE` | Active mode (`mock` or `api`) | `mock` | `api` |
+| `VITE_API_BASE_URL` | Spring Boot REST API base URL | `http://localhost:8080/api` | `https://your-backend/api` |
+
+> Never put database credentials or secrets in `VITE_*` variables — Vite bundles them into public client JS.
+
+### Backend — Local Development (`application-local.properties`)
+Copy `backend/src/main/resources/application-local.properties.example` (gitignored). Supports `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `FRONTEND_URL`, `shopora.seed.enabled=true`, `shopora.admin.email`, `shopora.admin.password`, and `shopora.admin.name`.
+
+### Backend — Production (`SPRING_PROFILES_ACTIVE=prod`)
+
+| Variable | Required | Default / Example | Notes |
+| :--- | :---: | :--- | :--- |
+| `SPRING_PROFILES_ACTIVE` | Yes | `prod` | Activates `application-prod.properties` |
+| `DB_URL` | Yes | `jdbc:mysql://<host>:<port>/<db>?serverTimezone=UTC&sslMode=REQUIRED` | Fails fast if missing |
+| `DB_USERNAME` | Yes | `<mysql-user>` | No default in `prod` |
+| `DB_PASSWORD` | Yes | `<mysql-password>` | No default in `prod` |
+| `JWT_SECRET` | Yes | `<32+-char-random-secret>` | No default in `prod` |
+| `JWT_EXPIRATION_MS` | No | `3600000` | 1 hour default |
+| `FRONTEND_URL` | No | `https://shopora-rouge.vercel.app` | Comma-separated CORS origins |
+| `SEED_ENABLED` | No | `false` | Must stay `false` in production |
+| `SWAGGER_ENABLED` | No | `false` | Disabled in production by default |
+| `PORT` | No | `8080` | Dynamic port supported by cloud hosts |
+
+---
+
+## 🔄 11. Running Frontend and Backend
+
+Run both services simultaneously in two terminals:
+
+**Terminal 1 — Spring Boot Backend (`http://localhost:8080`):**
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-### Running Frontend & Backend Simultaneously (API Mode)
+**Terminal 2 — React + Vite Frontend (`http://localhost:5173`):**
+Create `.env.local` in the repository root:
+```env
+VITE_DATA_SOURCE=api
+VITE_API_BASE_URL=http://localhost:8080/api
+```
+Then start Vite:
+```bash
+npm run dev
+```
 
-1. Start MySQL and copy `backend/src/main/resources/application-local.properties.example` to `backend/src/main/resources/application-local.properties` with your local credentials (`shopora.seed.enabled=true`).
-2. Terminal 1 (Backend on `http://localhost:8080`):
-   ```bash
-   cd backend
-   mvn spring-boot:run
-   ```
-3. Terminal 2 (Frontend on `http://localhost:5173`):
-   Create `.env.local` from `.env.example` with `VITE_DATA_SOURCE=api` and `VITE_API_BASE_URL=http://localhost:8080/api`, then run:
-   ```bash
-   npm run dev
-   ```
-4. Switch between **Mock Mode** and **API Mode** anytime using the footer **Data: Mock Mode / API Mode** button or `VITE_DATA_SOURCE`. API mode uses separate `shopora_api_token` / `shopora_api_user` keys and never overwrites local mock data.
+Verify connectivity at `http://localhost:8080/api/health` → `{"status":"UP","database":"CONNECTED",...}`.
 
 ---
 
-## 13. Environment Variables
+## 🔀 12. Mock Mode vs API Mode
 
-### Frontend (`.env.example` → `.env.local`)
+| Capability | Mock Mode (`VITE_DATA_SOURCE=mock`) | API Mode (`VITE_DATA_SOURCE=api`) |
+| :--- | :--- | :--- |
+| Backend required | No (works fully offline) | Yes (Spring Boot + MySQL) |
+| Data source | `src/data/*` + `localStorage` | Spring Boot REST API + MySQL |
+| Auth mechanism | Demo accounts + Web Crypto PBKDF2 | Spring Security + BCrypt + JWT |
+| Storage keys | `shopora_cart`, `shopora_orders`, etc. | Separate `shopora_api_token`, `shopora_api_user` |
+| If backend is down | Not applicable | Shows alert banner (**Retry** / **Switch to Mock Mode**); never fakes writes |
 
-| Variable | Purpose | Default | Example |
-|---|---|---|---|
-| `VITE_DATA_SOURCE` | Active data source (`mock` or `api`) | `mock` | `api` |
-| `VITE_API_BASE_URL` | Spring Boot REST API base URL | `http://localhost:8080/api` | `http://localhost:8080/api` |
-
-Local `.env` and `.env.*` files are ignored by `.gitignore` (except `.env.example`). Never place secrets or database credentials in `VITE_*` variables.
-
-### Backend (`backend/src/main/resources/application.properties`)
-
-| Variable | Purpose | Required | Example |
-|---|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | Active Spring profile | No (default `local`) | `local` |
-| `PORT` / `SERVER_PORT` | Backend HTTP port | No (default `8080`) | `8080` |
-| `DB_URL` / `MYSQL_URL` | JDBC connection URL | For non-default DB | `jdbc:mysql://localhost:3306/ecom_db` |
-| `DB_USERNAME` / `MYSQLUSER` | MySQL username | Yes | `root` |
-| `DB_PASSWORD` / `MYSQLPASSWORD` | MySQL password | Yes | `CHANGE_ME` |
-| `JWT_SECRET` | HMAC secret for JWT signing | Yes in production | `CHANGE_ME_STRONG_SECRET` |
-| `JWT_EXPIRATION_MS` | JWT expiration in milliseconds | No (default `3600000`) | `3600000` |
-| `ADMIN_EMAIL` | Seeded admin email | No | `admin@shopora.com` |
-| `ADMIN_PASSWORD` | Seeded admin password | Yes in production | `CHANGE_ME` |
-| `FRONTEND_URL` | Comma-separated CORS allowed origins | No | `http://localhost:5173` |
+**How to switch modes:**
+1. Click the **Data: Mock Mode / API Mode** button in the footer (sets `shopora_data_source_override` and reloads without deleting mock data), **or**
+2. Set `VITE_DATA_SOURCE=mock` or `VITE_DATA_SOURCE=api` in `.env.local` (or Vercel env vars) and restart/redeploy.
 
 ---
 
-## 14. Available npm Scripts
+## 🌱 13. Dummy Data and Database Seeding
 
-Run from `D:\Java Full Stack\Shopora`:
-
-| Script | Command | Description |
-|---|---|---|
-| `dev` | `npm run dev` | Starts Vite dev server on port `5173` (`host: true`) |
-| `build` | `npm run build` | Builds production bundle into `dist/` |
-| `preview` | `npm run preview` | Serves the `dist/` production build locally |
+- **Frontend Mock Data**: Permanently preserved in `src/data/` (`13` products, `13` categories, `3` orders, `2` users, `2` addresses).
+- **Backend Local Seeder (`DataInitializer.java`)**: Strictly gated to `@Profile({"local", "dev", "test"})` and `shopora.seed.enabled=true` (defaults to `false` in `application.properties` and hardcoded `false` in `application-prod.properties`).
+- **Idempotency**: Checks natural keys (`email`, `slug`, `orderNumber`) so repeated restarts never duplicate records.
+- **Seeded Local/Dev Counts**: `13` categories, `13` products (using local `/images/products/...` paths), `2` dev users (`admin@shopora.com`, `john@example.com` — configure local admin password via `shopora.admin.password` / `ADMIN_PASSWORD`), `2` sample addresses, and `3` sample orders (`MOCK_DEMO` payment status).
+- **Production Safety**: Dummy users, products, and orders are **never** seeded into production MySQL.
 
 ---
 
-## 15. Data Verification and Asset Generation
+## 📚 14. API Documentation
 
-- **`node scripts/verify-data.js`**: Imports `mockDataService.js` and verifies that all product/category image paths resolve to real files in `public/`. Current verified counts:
-  - Products: `13`
-  - Categories: `13`
-  - Orders: `3`
-  - Users: `2`
-  - Addresses: `2`
-  - Deal products: `5`
-  - Featured products: `10`
-  - Low-stock products: `11`
-  - Missing assets: `0`
-- **`node scripts/generate-assets.js`**: Uses `sharp` to regenerate SVG category icons and PNG product/home/user placeholder assets into `public/images/`.
+Base URL: `http://localhost:8080/api` (local). Interactive Swagger UI (local/non-prod only): `/swagger-ui/index.html`.
 
----
+### Health
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Public | Application and database connectivity status |
 
-## 16. Application Routes
+### Authentication (`/api/auth`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/register` | Public (rate-limited) | Register customer account (BCrypt hashed) |
+| `POST` | `/login` | Public (rate-limited) | Authenticate user and return JWT |
+| `GET` | `/me` | Authenticated | Fetch current user profile |
+| `PUT` | `/profile` | Authenticated | Update name and phone number |
+| `PUT` | `/password` | Authenticated | Change password after verifying current password |
 
-Verified in `src/App.jsx`:
+### Products (`/api/products` & `/api/product`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/products` | Public | Paginated list with keyword, category, brand, price, rating, stock, `featuredOnly`, `dealsOnly`, `availableOnly`, and allowlisted `sortBy` |
+| `GET` | `/products/all` | Public | Unpaginated full catalog |
+| `GET` | `/products/{id}` | Public | Single product by ID |
+| `GET` | `/products/slug/{slug}` | Public | Single product by slug |
+| `GET` | `/products/{id}/image` | Public | Binary product image (if uploaded) |
+| `GET` | `/products/search` | Public | Keyword search |
+| `GET` | `/products/deals` | Public | Active deal products sorted by discount |
+| `GET` | `/products/featured` | Public | Featured products |
+| `GET` | `/products/brands` | Public | Distinct brand list |
+| `POST` | `/products`, `/products/json` | `ROLE_ADMIN` | Create product (multipart or JSON) |
+| `PUT` | `/products/{id}`, `/products/{id}/json` | `ROLE_ADMIN` | Update product (multipart or JSON) |
+| `PATCH` | `/products/{id}/stock` | `ROLE_ADMIN` | Update stock, low-stock threshold, or availability |
+| `DELETE` | `/products/{id}` | `ROLE_ADMIN` | Delete product (preserves historical order snapshots) |
 
-| Route | Component | Access |
-|---|---|---|
-| `/` | `HomePage` | Public |
-| `/products` | `ProductListingPage` | Public |
-| `/products/:slug` | `ProductDetailsPage` | Public |
-| `/cart` | `CartPage` | Public |
-| `/checkout` | `CheckoutPage` | Public (mock checkout) |
-| `/order-success` | `OrderSuccessPage` | Public |
-| `/orders` | `MyOrdersPage` | Public (mock orders) |
-| `/wishlist` | `WishlistPage` | Public |
-| `/login` | `LoginPage` | Public (Customer portal) |
-| `/register` | `RegisterPage` | Public (Customer registration) |
-| `/account` | `AccountRoute` (`AccountPage`, or `AddressBookPage` when `?tab=addresses`) | Public |
-| `/contact` | `ContactPage` | Public |
-| `/terms` | `TermsPage` | Public |
-| `/privacy` | `PrivacyPage` | Public |
-| `/admin/login` | `AdminLoginPage` | Public (Admin login portal) |
-| `/admin` | `AdminGuard` → `AdminDashboardPage` | Admin role only |
-| `*` | `NotFoundPage` (`404 — Page Not Found`) | Public |
+### Categories (`/api/categories`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Public | List all categories with product counts |
+| `GET` | `/{id}` | Public | Get category by ID |
+| `GET` | `/slug/{slug}` | Public | Get category by slug |
+| `POST` | `/` | `ROLE_ADMIN` | Create category |
+| `PUT` | `/{id}` | `ROLE_ADMIN` | Update category |
+| `DELETE` | `/{id}?reassignToId=...` | `ROLE_ADMIN` | Delete category (requires reassignment if populated) |
 
----
+### Cart (`/api/cart`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/?couponCode=...` | Authenticated | Get cart with server-calculated totals & optional coupon preview |
+| `POST` | `/items` | Authenticated | Add variant-aware item with aggregated stock check |
+| `PUT` | `/items/{itemId}` | Authenticated | Update quantity (`0` removes item) |
+| `DELETE` | `/items/{itemId}` | Authenticated | Remove single cart row |
+| `DELETE` | `/` | Authenticated | Clear user's cart |
 
-## 17. Testing and Quality Assurance
+### Wishlist (`/api/wishlist`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Authenticated | List wishlisted products |
+| `POST` | `/{productId}` | Authenticated | Add product to wishlist |
+| `DELETE` | `/{productId}` | Authenticated | Remove product from wishlist |
+| `GET` | `/check/{productId}` | Authenticated | Check wishlist membership |
 
-- **Automated Frontend Checks**:
-  - `npm run build` — verifies Vite bundling and JSX compilation.
-  - `node scripts/verify-data.js` — verifies mock data integrity and `public/` asset resolution.
-  - *(Note: No frontend unit/E2E test runner such as Vitest or Playwright is configured in `package.json`.)*
-- **Automated Backend Tests (`backend/src/test/java/com/shopora/`)**:
-  - `ShoporaApplicationTests`, `AuthServiceTest`, `CartServiceTest`, `OrderServiceTest`, `ProductServiceTest` (run via `cd backend && mvn test` using H2 in-memory DB).
-- **Manual QA Checklist**:
-  - Responsive layout (`360px`, `390px`, `768px`, `1024px`, `1440px`), light/dark mode toggle, Customer vs. Admin login role isolation, `/admin` redirect when unauthenticated, cart/wishlist persistence across logout, and zero browser console errors.
+### Addresses (`/api/addresses`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Authenticated | List saved addresses |
+| `POST` | `/` | Authenticated | Create new address |
+| `PUT` | `/{id}` | Authenticated | Update owned address |
+| `DELETE` | `/{id}` | Authenticated | Delete owned address |
+| `PUT` | `/{id}/default` | Authenticated | Mark address as default |
 
----
+### Orders (`/api/orders`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/checkout` | Authenticated | Transactional checkout with locked stock, server pricing & coupons |
+| `GET` | `/`, `/my-orders` | Authenticated | Customer order history (optional `status` filter) |
+| `GET` | `/{id}` | Authenticated | Order details (owner-isolated) |
+| `GET` | `/track/{orderNumber}` | Authenticated | Track order by `#SHO...` number |
+| `POST` | `/{id}/cancel` | Authenticated | Cancel eligible order & restore stock |
 
-## 18. Deployment
-
-- **GitHub (`main` branch)**: `https://github.com/Mohammad-Asfin/Shopora.git`
-  - Normal workflow: `git add ...` → `git commit -m "..."` → `git push origin main`.
-- **Vercel (`https://shopora-rouge.vercel.app/`)**:
-  - Root directory: repository root (`.`)
-  - Build command: `npm run build`
-  - Output directory: `dist`
-  - Production branch: `main`
-  - SPA routing: `vercel.json` rewrites non-asset paths to `/index.html` so direct refreshes on `/login`, `/admin/login`, `/admin`, and `/products` return HTTP `200`.
-- **Backend Container (`backend/Dockerfile`)**:
-  - Multi-stage Maven + Eclipse Temurin 21 JRE image configured for port `8080`.
-
----
-
-## 19. Troubleshooting
-
-- **Missing assets or broken images**: Run `node scripts/verify-data.js` from `D:\Java Full Stack\Shopora` to detect missing files in `public/`.
-- **Port `5173` already in use**: Stop the conflicting process or pass `--port <port>` (`npm run dev -- --port 5174`).
-- **Direct route refresh returns 404 on static host**: Ensure `vercel.json` rewrite rules are active.
-- **Admin access denied on `/admin`**: Sign out from any customer session and sign in via `/admin/login` with an administrator account.
-- **Stale `localStorage` state**: Clear `shopora_*` keys in browser DevTools Application storage and reload.
-- **Backend DB connection errors**: Confirm MySQL is running on `3306` and `backend/src/main/resources/application-local.properties` has valid credentials.
-
----
-
-## 20. Security Considerations
-
-- Never commit `.env`, `.env.*`, `application-local.properties`, or real credentials/tokens to Git (`.gitignore` excludes them).
-- Frontend PBKDF2 mock auth (`src/utils/mockAuth.js`) is for local/demo simulation only; production deployments must enforce server-side authentication and authorization.
-- In `backend/`, always override default `JWT_SECRET` and `ADMIN_PASSWORD` environment variables in production.
-
----
-
-## 21. Future Improvements
-
-*(Planned work — not yet implemented in the live frontend)*
-- Connect frontend `StoreContext` / services (`DATA_SOURCE = 'api'`) to the Spring Boot REST API.
-- Production JWT authentication and session refresh flow in the frontend.
-- Real payment gateway integration and persistent server-side orders.
-- Live admin CRUD operations for products, categories, inventory, and order status updates.
-- Automated frontend unit and E2E test suite (e.g., Vitest + Playwright).
+### Admin Dashboard (`/api/admin`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/dashboard?startDate=...&endDate=...` | `ROLE_ADMIN` | KPI metrics, order counts, revenue & low-stock summary |
+| `GET` | `/orders` | `ROLE_ADMIN` | Paginated orders across all customers |
+| `PUT` | `/orders/{id}/status` | `ROLE_ADMIN` | Advance order status or cancel (restores stock) |
+| `GET` | `/low-stock` | `ROLE_ADMIN` | Products at or below `lowStockAlert` |
+| `GET` | `/users` | `ROLE_ADMIN` | Registered users (no passwords/hashes exposed) |
+| `PUT` | `/users/{id}/status` | `ROLE_ADMIN` | Activate or deactivate customer accounts |
 
 ---
 
-## 22. Contributing
+## 🔐 15. Authentication and Authorization
 
-1. Clone the repository and create a feature branch from `main`.
-2. Run `npm install`, `npm run build`, and `node scripts/verify-data.js` from `D:\Java Full Stack\Shopora`.
-3. Keep `.gitignore` clean (never commit `node_modules/`, `dist/`, or `.env*`).
-4. Open a pull request against `main`.
+| Portal | Route | Role | Notes |
+| :--- | :--- | :--- | :--- |
+| Customer Login | `/login` | Customer | Redirects admins away from customer form |
+| Customer Registration | `/register` | Customer | Creates `ROLE_USER` account |
+| Admin Login | `/admin/login` | Admin | Rejects non-admin credentials |
+| Admin Console | `/admin` | `ROLE_ADMIN` | Protected by `AdminGuard` and backend `@PreAuthorize` |
+
+- **Mock Mode**: Uses Web Crypto `PBKDF2` (`SHA-256`, `100,000` iterations, random 16-byte salt) strictly for local simulation. Never a substitute for server-side auth.
+- **API Mode**: Uses Spring Security stateless JWT (`HS256`), `BCryptPasswordEncoder`, disabled-account rejection, and owner-scoped queries so users cannot access other users' carts, addresses, or orders.
+- **Payment Honesty**: No real payment gateway is connected. Simulated card/UPI/mock orders are recorded as `MOCK_DEMO` (`PENDING` for COD) — never `PAID`.
 
 ---
 
-## 23. License
+## 🗃️ 16. Database Schema
 
-No `LICENSE` file is currently specified in this repository.
+Managed in production via [V1__initial_schema.sql](backend/src/main/resources/db/migration/V1__initial_schema.sql) (MySQL InnoDB, `utf8mb4`):
+
+| Table | Key Columns & Constraints | Relationships |
+| :--- | :--- | :--- |
+| `users` | `id`, `email` (UNIQUE), `password`, `full_name`, `phone`, `role`, `active`, `created_at` | Parent of `addresses`, `cart_items`, `wishlist_items`, `orders` |
+| `categories` | `id`, `name` (UNIQUE), `slug` (UNIQUE), `description`, `icon`, `image_url`, `active` | Parent of `products` (`ON DELETE SET NULL`) |
+| `products` | `id`, `name`, `slug`, `brand`, `price`, `original_price`, `stock_quantity`, `low_stock_alert`, `product_available`, `image_data` (`LONGBLOB`), `image_url`, `is_featured`, `is_deal` | Indexed on `name`, `brand`, `price`, `category_id` |
+| `addresses` | `id`, `user_id`, `address_type`, `recipient_name`, `phone`, `street_address`, `city`, `state`, `postal_code`, `country`, `is_default` | `user_id` → `users(id)` (`CASCADE`) |
+| `cart_items` | `id`, `user_id`, `product_id`, `quantity`, `selected_color`, `selected_storage` | `user_id` → `users(id)`, `product_id` → `products(id)` |
+| `wishlist_items` | `id`, `user_id`, `product_id`, `created_at` | `user_id` → `users(id)`, `product_id` → `products(id)` |
+| `orders` | `id`, `order_number` (UNIQUE), `user_id`, `shipping_address`, `payment_method`, `payment_status`, `order_status`, `subtotal`, `discount`, `delivery_fee`, `total_amount` | `user_id` → `users(id)` |
+| `order_items` | `id`, `order_id`, `product_id` (NULLABLE), `product_name`, `product_image_url`, `selected_variant`, `price`, `quantity`, `subtotal` | `product_id` → `products(id)` (`ON DELETE SET NULL` preserves snapshots) |
 
 ---
 
-## 24. Project Links
+## 🚀 17. Deployment
 
-- **Live Application**: https://shopora-rouge.vercel.app/
-- **GitHub Repository**: https://github.com/Mohammad-Asfin/Shopora.git
+### Frontend — Vercel (Live)
+- **URL**: [https://shopora-rouge.vercel.app/](https://shopora-rouge.vercel.app/)
+- **Root Directory**: Repository root (`.`)
+- **Build Command**: `npm run build` | **Output Directory**: `dist`
+- **SPA Routing**: Configured in [vercel.json](vercel.json).
+- **Current Mode**: `VITE_DATA_SOURCE=mock` (switch to `api` + `VITE_API_BASE_URL` only after the live backend passes end-to-end API testing).
+
+### Backend — Render + Managed MySQL (Pending Hosting Setup)
+- Blueprint: [render.yaml](render.yaml) (Docker build from [backend/Dockerfile](backend/Dockerfile), health check `/api/health`).
+- Pair with a managed MySQL 8+ database (e.g., Aiven MySQL, AWS RDS, or Railway MySQL).
+- Inject `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` in Render's dashboard (never commit secrets).
+
+---
+
+## 🧪 18. Testing
+
+### Frontend Checks
+```bash
+npm run build
+node scripts/verify-data.js
+```
+Verified output: `13` products, `13` categories, `3` orders, `2` users, `2` addresses, `5` deals, `10` featured, `11` low-stock, `0` missing assets.
+
+### Backend Test Suite (H2 In-Memory DB)
+```bash
+mvn -f backend/pom.xml clean package
+```
+Covers `AuthServiceTest`, `CartServiceTest`, `OrderServiceTest`, and `ShoporaIntegrationTest` (auth, duplicate registration, variant cart rows, coupons, `MOCK_DEMO`/`PENDING` payment status, cross-user isolation, snapshot preservation on product deletion, category reassignment, security `401`/`403`/`400`, safe `sortBy`, and idempotent seeding). Latest verified result: **`15/15` passing (`BUILD SUCCESS`)**.
+
+---
+
+## 🛡️ 19. Security
+
+- Secrets, local database credentials, and `.env.local` / `application-local.properties` are excluded via `.gitignore`.
+- `application-prod.properties` enforces no H2, no default `JWT_SECRET` or `DB_*`, `ddl-auto=validate`, `SEED_ENABLED=false`, `SWAGGER_ENABLED=false`, hidden stack traces, and CORS restricted to `https://shopora-rouge.vercel.app`.
+- Passwords are never returned in API responses or stored in plaintext (`BCrypt` on backend, `PBKDF2` in mock mode).
+- `AuthRateLimitFilter` enforces 30 requests / 60s per IP on `POST /api/auth/login` and `POST /api/auth/register`.
+- Backend checkout calculates all pricing, coupons, and stock locks server-side — never trusting frontend totals.
+
+---
+
+## 🗺️ 20. Future Improvements
+
+- Deploy the Spring Boot backend to Render (or another Java 21 host) connected to a managed MySQL 8+ database and switch Vercel to verified API mode.
+- Integrate a real payment gateway (e.g., Razorpay / Stripe) with webhook signature verification.
+- Move auth rate limiting to a distributed store (e.g., Redis) for multi-instance scaling.
+- Add automated frontend unit & E2E tests (Vitest + Playwright) and live runtime screenshots under `docs/screenshots/`.
+
+---
+
+## 👤 21. Author
+
+**Mohammad Asfin**  
+- GitHub: [@Mohammad-Asfin](https://github.com/Mohammad-Asfin)
+- Repository: [https://github.com/Mohammad-Asfin/Shopora](https://github.com/Mohammad-Asfin/Shopora)
+- Live Storefront: [https://shopora-rouge.vercel.app/](https://shopora-rouge.vercel.app/)
+
+---
+
+## 📄 22. License
+
+No `LICENSE` file is currently present in this repository. All rights reserved by the author unless a license is added later.
