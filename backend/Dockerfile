@@ -25,9 +25,10 @@ USER shopora:shopora
 # Copy packaged jar from build stage
 COPY --from=build --chown=shopora:shopora /app/target/shopora-backend-1.0.0-SNAPSHOT.jar app.jar
 
-# Expose dynamic port
+# Expose dynamic port and default container profile to prod
 EXPOSE 8080
 ENV PORT=8080
+ENV SPRING_PROFILES_ACTIVE=prod
 
 # Execute Spring Boot application
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

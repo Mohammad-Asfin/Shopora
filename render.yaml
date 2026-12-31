@@ -1,0 +1,30 @@
+# Render Blueprint for Shopora Spring Boot Backend (Java 21 Docker)
+# Note: Pair with a managed MySQL 8+ database (e.g., Aiven MySQL, AWS RDS, PlanetScale).
+# All secrets (DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET) MUST be supplied in the Render dashboard.
+services:
+  - type: web
+    name: shopora-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SEED_ENABLED
+        value: "false"
+      - key: SWAGGER_ENABLED
+        value: "false"
+      - key: FRONTEND_URL
+        value: https://shopora-rouge.vercel.app
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRATION_MS
+        value: "3600000"

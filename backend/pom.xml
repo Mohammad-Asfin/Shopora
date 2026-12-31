@@ -52,6 +52,16 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Flyway Database Migrations (MySQL) -->
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-mysql</artifactId>
+		</dependency>
+
 		<!-- JWT Authentication (JJWT) -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
