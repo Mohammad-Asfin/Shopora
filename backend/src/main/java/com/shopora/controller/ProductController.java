@@ -4,6 +4,7 @@ import com.shopora.dto.ApiResponse;
 import com.shopora.dto.PagedResponse;
 import com.shopora.dto.ProductRequest;
 import com.shopora.dto.ProductResponse;
+import com.shopora.dto.StockUpdateRequest;
 import com.shopora.entity.Product;
 import com.shopora.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,6 +42,9 @@ public class ProductController {
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Double minRating,
             @RequestParam(required = false) Boolean inStock,
+            @RequestParam(required = false) Boolean featuredOnly,
+            @RequestParam(required = false) Boolean dealsOnly,
+            @RequestParam(required = false) Boolean availableOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @RequestParam(defaultValue = "id") String sortBy,
@@ -48,9 +52,16 @@ public class ProductController {
     ) {
         String searchTerm = keyword != null ? keyword : q;
         PagedResponse<ProductResponse> response = productService.getProducts(
-                searchTerm, category, brand, minPrice, maxPrice, minRating, inStock, page, size, sortBy, sortDir
+                searchTerm, category, brand, minPrice, maxPrice, minRating, inStock,
+                featuredOnly, dealsOnly, availableOnly, page, size, sortBy, sortDir
         );
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/products/slug/{slug}")
+    @Operation(summary = "Get single product by slug")
+    public ResponseEntity<ProductResponse> getProductBySlug(@PathVariable String slug) {
+        return ResponseEntity.ok(productService.getProductBySlug(slug));
     }
 
     @GetMapping("/products/all")
@@ -145,6 +156,17 @@ public class ProductController {
     ) throws IOException {
         ProductResponse response = productService.updateProduct(id, request, null);
         return ResponseEntity.ok(ApiResponse.success("Product updated successfully", response));
+    }
+
+    @PatchMapping("/products/{id}/stock")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @Operation(summary = "Update product stock quantity, alert threshold, or availability (Admin only)")
+    public ResponseEntity<ApiResponse<ProductResponse>> updateStock(
+            @PathVariable Long id,
+            @Valid @RequestBody StockUpdateRequest request
+    ) {
+        ProductResponse response = productService.updateStock(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Stock updated successfully", response));
     }
 
     @DeleteMapping({"/products/{id}", "/product/{id}"})

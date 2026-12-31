@@ -6,6 +6,7 @@ import java.util.Date;
 public class ProductResponse {
     private Long id;
     private String name;
+    private String slug;
     private String description;
     private String brand;
     private BigDecimal price;
@@ -18,6 +19,7 @@ public class ProductResponse {
     private Date releaseDate;
     private boolean productAvailable;
     private int stockQuantity;
+    private Integer lowStockAlert;
     private String imageName;
     private String imageType;
     private String imageUrl;
@@ -32,8 +34,19 @@ public class ProductResponse {
                            Double rating, Integer reviewCount, Date releaseDate, boolean productAvailable,
                            int stockQuantity, String imageName, String imageType, String imageUrl,
                            boolean hasImage, boolean isFeatured, boolean isDeal) {
+        this(id, name, null, description, brand, price, originalPrice, discountPercent, categoryId, categoryName,
+                rating, reviewCount, releaseDate, productAvailable, stockQuantity, 5, imageName, imageType, imageUrl,
+                hasImage, isFeatured, isDeal);
+    }
+
+    public ProductResponse(Long id, String name, String slug, String description, String brand, BigDecimal price,
+                           BigDecimal originalPrice, Integer discountPercent, Long categoryId, String categoryName,
+                           Double rating, Integer reviewCount, Date releaseDate, boolean productAvailable,
+                           int stockQuantity, Integer lowStockAlert, String imageName, String imageType, String imageUrl,
+                           boolean hasImage, boolean isFeatured, boolean isDeal) {
         this.id = id;
         this.name = name;
+        this.slug = slug;
         this.description = description;
         this.brand = brand;
         this.price = price;
@@ -46,6 +59,7 @@ public class ProductResponse {
         this.releaseDate = releaseDate;
         this.productAvailable = productAvailable;
         this.stockQuantity = stockQuantity;
+        this.lowStockAlert = lowStockAlert != null ? lowStockAlert : 5;
         this.imageName = imageName;
         this.imageType = imageType;
         this.imageUrl = imageUrl;
@@ -59,6 +73,12 @@ public class ProductResponse {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+
+    public Integer getLowStockAlert() { return lowStockAlert; }
+    public void setLowStockAlert(Integer lowStockAlert) { this.lowStockAlert = lowStockAlert; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
@@ -119,6 +139,7 @@ public class ProductResponse {
     public static class Builder {
         private Long id;
         private String name;
+        private String slug;
         private String description;
         private String brand;
         private BigDecimal price;
@@ -131,6 +152,7 @@ public class ProductResponse {
         private Date releaseDate;
         private boolean productAvailable;
         private int stockQuantity;
+        private Integer lowStockAlert = 5;
         private String imageName;
         private String imageType;
         private String imageUrl;
@@ -140,6 +162,7 @@ public class ProductResponse {
 
         public Builder id(Long id) { this.id = id; return this; }
         public Builder name(String name) { this.name = name; return this; }
+        public Builder slug(String slug) { this.slug = slug; return this; }
         public Builder description(String description) { this.description = description; return this; }
         public Builder brand(String brand) { this.brand = brand; return this; }
         public Builder price(BigDecimal price) { this.price = price; return this; }
@@ -152,6 +175,7 @@ public class ProductResponse {
         public Builder releaseDate(Date releaseDate) { this.releaseDate = releaseDate; return this; }
         public Builder productAvailable(boolean productAvailable) { this.productAvailable = productAvailable; return this; }
         public Builder stockQuantity(int stockQuantity) { this.stockQuantity = stockQuantity; return this; }
+        public Builder lowStockAlert(Integer lowStockAlert) { this.lowStockAlert = lowStockAlert; return this; }
         public Builder imageName(String imageName) { this.imageName = imageName; return this; }
         public Builder imageType(String imageType) { this.imageType = imageType; return this; }
         public Builder imageUrl(String imageUrl) { this.imageUrl = imageUrl; return this; }
@@ -160,8 +184,8 @@ public class ProductResponse {
         public Builder isDeal(boolean isDeal) { this.isDeal = isDeal; return this; }
 
         public ProductResponse build() {
-            return new ProductResponse(id, name, description, brand, price, originalPrice, discountPercent, categoryId,
-                    categoryName, rating, reviewCount, releaseDate, productAvailable, stockQuantity, imageName,
+            return new ProductResponse(id, name, slug, description, brand, price, originalPrice, discountPercent, categoryId,
+                    categoryName, rating, reviewCount, releaseDate, productAvailable, stockQuantity, lowStockAlert, imageName,
                     imageType, imageUrl, hasImage, isFeatured, isDeal);
         }
     }

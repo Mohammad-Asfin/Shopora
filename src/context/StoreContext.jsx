@@ -5,6 +5,35 @@ import { mockOrders } from '../data/orders.js';
 import { mockProducts } from '../data/products.js';
 import { allCategories as initialCategories } from '../data/categories.js';
 import { createPasswordCredential, verifyPasswordCredential } from '../utils/mockAuth.js';
+import {
+  API_USER_STORAGE_KEY,
+  getActiveDataSource,
+  setDataSourceOverride,
+} from '../config/dataMode.js';
+import {
+  authApi,
+  productApi,
+  categoryApi,
+  cartApi,
+  wishlistApi,
+  addressApi,
+  orderApi,
+  adminApi,
+  getStoredToken,
+  setStoredToken,
+  extractApiError,
+  isNetworkError,
+  onUnauthorized,
+  adaptApiUser,
+  adaptApiCategory,
+  adaptApiProduct,
+  adaptApiCart,
+  adaptApiAddress,
+  adaptApiOrder,
+  toBackendAddressPayload,
+  toBackendOrderStatus,
+  toBackendProductPayload,
+} from '../services/api/index.js';
 
 // ─── localStorage helpers ──────────────────────────────────────────────────────
 function loadJSON(key, fallback) {
@@ -45,20 +74,40 @@ function sanitizeUser(user) {
   return safeUser;
 }
 
+function toSlug(value) {
+  return String(value || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
 // ─── Context ───────────────────────────────────────────────────────────────────
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  // Cart: array of { productId, quantity }
-  const [cart, setCart] = useState(() => loadJSON('shopora_cart', []));
+  const dataSource = getActiveDataSource();
+  const isApiMode = dataSource === 'api';
+
+  // Backend connectivity status (used ONLY in 'api' mode)
+  const [apiStatus, setApiStatus] = useState(isApiMode ? 'connecting' : 'mock');
+  const [apiError, setApiError] = useState(null);
+  const [adminDashboardStats, setAdminDashboardStats] = useState(null);
+
+  // Cart: array of { cartKey, productId, quantity, selectedColor?, selectedStorage?, apiCartItemId? }
+  const [cart, setCart] = useState(() =>
+    isApiMode ? [] : loadJSON('shopora_cart', [])
+  );
 
   // Wishlist: array of product IDs
   const [wishlist, setWishlist] = useState(() =>
-    loadJSON('shopora_wishlist', [
-      'prod-apple-iphone-15-128gb',
-      'prod-sony-wh-1000xm5',
-      'prod-dell-inspiron-15',
-    ])
+    isApiMode
+      ? []
+      : loadJSON('shopora_wishlist', [
+          'prod-apple-iphone-15-128gb',
+          'prod-sony-wh-1000xm5',
+          'prod-dell-inspiron-15',
+        ])
   );
 
   // Dark mode (safe localStorage boolean with system preference fallback)
@@ -78,8 +127,13 @@ export function StoreProvider({ children }) {
     );
   });
 
-  // Mock auth: null = logged out, user object = logged in
-  const [currentUser, setCurrentUser] = useState(() => loadJSON('shopora_current_user', null));
+  // Auth: separate storage keys for API mode so mock session/users are never overwritten
+  const [currentUser, setCurrentUser] = useState(() =>
+    isApiMode
+      ? loadJSON(API_USER_STORAGE_KEY, null)
+      : loadJSON('shopora_current_user', null)
+  );
+  const [apiUsers, setApiUsers] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState(() =>
     loadJSON('shopora_registered_users', [])
   );
@@ -107,8 +161,9 @@ export function StoreProvider({ children }) {
     loadJSON('shopora_user_statuses', {})
   );
 
-  // Persisted Catalog: products & categories (single source of truth for Admin + Storefront)
+  // Catalog: mock mode loads from localStorage / mockData; API mode starts empty and hydrates from backend
   const [products, setProducts] = useState(() => {
+    if (isApiMode) return [];
     const stored = loadJSON('shopora_products', mockProducts);
     return stored.map((p) => ({
       ...p,
@@ -118,6 +173,7 @@ export function StoreProvider({ children }) {
     }));
   });
   const [categories, setCategories] = useState(() => {
+    if (isApiMode) return [];
     const stored = loadJSON('shopora_categories', initialCategories);
     return stored.map((c) => ({
       ...c,
@@ -125,34 +181,83 @@ export function StoreProvider({ children }) {
     }));
   });
 
-  // Applied mock coupon (shared between Cart and Checkout)
-  const [appliedCoupon, setAppliedCoupon] = useState(() => loadJSON('shopora_coupon', null));
+  // Applied coupon (shared between Cart and Checkout)
+  const [appliedCoupon, setAppliedCoupon] = useState(() =>
+    isApiMode ? null : loadJSON('shopora_coupon', null)
+  );
 
-  // Mock addresses & orders
-  const [addresses, setAddresses] = useState(() => loadJSON('shopora_addresses', mockAddresses));
-  const [orders, setOrders] = useState(() => loadJSON('shopora_orders', mockOrders));
-  const [lastOrder, setLastOrder] = useState(() => loadJSON('shopora_last_order', null));
+  // Addresses & Orders
+  const [addresses, setAddresses] = useState(() =>
+    isApiMode ? [] : loadJSON('shopora_addresses', mockAddresses)
+  );
+  const [orders, setOrders] = useState(() =>
+    isApiMode ? [] : loadJSON('shopora_orders', mockOrders)
+  );
+  const [lastOrder, setLastOrder] = useState(() =>
+    isApiMode ? null : loadJSON('shopora_last_order', null)
+  );
   // Isolated direct-purchase (Buy Now) intent
   const [buyNowItem, setBuyNowItem] = useState(null);
 
-  // Persist to localStorage on change
-  useEffect(() => saveJSON('shopora_cart', cart), [cart]);
-  useEffect(() => saveJSON('shopora_wishlist', wishlist), [wishlist]);
+  // Persist ONLY mock-mode keys when in mock mode (never overwrite mock data in API mode)
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_cart', cart);
+  }, [isApiMode, cart]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_wishlist', wishlist);
+  }, [isApiMode, wishlist]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_current_user', currentUser);
+  }, [isApiMode, currentUser]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_registered_users', registeredUsers);
+  }, [isApiMode, registeredUsers]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_profile_overrides', profileOverrides);
+  }, [isApiMode, profileOverrides]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_user_statuses', userStatuses);
+  }, [isApiMode, userStatuses]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_products', products);
+  }, [isApiMode, products]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_categories', categories);
+  }, [isApiMode, categories]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_coupon', appliedCoupon);
+  }, [isApiMode, appliedCoupon]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_addresses', addresses);
+  }, [isApiMode, addresses]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_orders', orders);
+  }, [isApiMode, orders]);
+  useEffect(() => {
+    if (!isApiMode) saveJSON('shopora_last_order', lastOrder);
+  }, [isApiMode, lastOrder]);
+
+  // Shared UI preferences
   useEffect(() => saveJSON('shopora_dark_mode', darkMode), [darkMode]);
-  useEffect(() => saveJSON('shopora_current_user', currentUser), [currentUser]);
-  useEffect(() => saveJSON('shopora_registered_users', registeredUsers), [registeredUsers]);
-  useEffect(() => saveJSON('shopora_profile_overrides', profileOverrides), [profileOverrides]);
   useEffect(() => saveJSON('shopora_notification_prefs', notificationPrefs), [notificationPrefs]);
   useEffect(() => saveJSON('shopora_activity_log', activityLog), [activityLog]);
   useEffect(() => saveJSON('shopora_recently_viewed', recentlyViewed), [recentlyViewed]);
   useEffect(() => saveJSON('shopora_recent_searches', recentSearches), [recentSearches]);
-  useEffect(() => saveJSON('shopora_user_statuses', userStatuses), [userStatuses]);
-  useEffect(() => saveJSON('shopora_products', products), [products]);
-  useEffect(() => saveJSON('shopora_categories', categories), [categories]);
-  useEffect(() => saveJSON('shopora_coupon', appliedCoupon), [appliedCoupon]);
-  useEffect(() => saveJSON('shopora_addresses', addresses), [addresses]);
-  useEffect(() => saveJSON('shopora_orders', orders), [orders]);
-  useEffect(() => saveJSON('shopora_last_order', lastOrder), [lastOrder]);
+
+  // Separate API-mode user cache
+  useEffect(() => {
+    if (isApiMode) {
+      try {
+        if (currentUser) {
+          saveJSON(API_USER_STORAGE_KEY, currentUser);
+        } else {
+          localStorage.removeItem(API_USER_STORAGE_KEY);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [isApiMode, currentUser]);
 
   // Apply dark mode class
   useEffect(() => {
@@ -163,104 +268,119 @@ export function StoreProvider({ children }) {
     }
   }, [darkMode]);
 
-  // ── Cart actions ─────────────────────────────────────────────────────────
-  const addToCart = useCallback((productId, quantity = 1, maxStock = Infinity, variant = {}) => {
-    const qtyToAdd = Math.max(1, Number(quantity) || 1);
-    const selectedColor = variant?.selectedColor || '';
-    const selectedStorage = variant?.selectedStorage || '';
-    const key = getCartKey(productId, selectedColor, selectedStorage);
-
-    setCart((prev) => {
-      const existing = prev.find(
-        (item) =>
-          (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
-      );
-      if (existing) {
-        const nextQty = Math.min(maxStock, existing.quantity + qtyToAdd);
-        return prev.map((item) =>
-          (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
-            ? { ...item, cartKey: key, quantity: nextQty }
-            : item
-        );
-      }
-      return [
-        ...prev,
-        {
-          cartKey: key,
-          productId,
-          quantity: Math.min(maxStock, qtyToAdd),
-          ...(selectedColor ? { selectedColor } : {}),
-          ...(selectedStorage ? { selectedStorage } : {}),
-        },
-      ];
-    });
+  // ── Non-destructive Mode Switcher ────────────────────────────────────────
+  const switchDataSource = useCallback((nextMode) => {
+    if (nextMode !== 'mock' && nextMode !== 'api') return;
+    setDataSourceOverride(nextMode);
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   }, []);
 
-  const removeFromCart = useCallback((cartKeyOrProductId) => {
-    setCart((prev) =>
-      prev.filter((item) => {
-        const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
-        return key !== cartKeyOrProductId && item.productId !== cartKeyOrProductId;
-      })
-    );
+  const clearApiError = useCallback(() => setApiError(null), []);
+
+  // ── API Hydration Helpers ────────────────────────────────────────────────
+  const hydrateApiCatalog = useCallback(async () => {
+    const [rawCats, rawProds] = await Promise.all([
+      categoryApi.list(),
+      productApi.getAll(),
+    ]);
+    const adaptedCats = (Array.isArray(rawCats) ? rawCats : []).map(adaptApiCategory).filter(Boolean);
+    const adaptedProds = (Array.isArray(rawProds) ? rawProds : []).map(adaptApiProduct).filter(Boolean);
+    setCategories(adaptedCats);
+    setProducts(adaptedProds);
+    return { categories: adaptedCats, products: adaptedProds };
   }, []);
 
-  const updateCartQuantity = useCallback((cartKeyOrProductId, nextQty, maxStock = Infinity) => {
-    const qty = Math.max(1, Math.min(maxStock, Number(nextQty) || 1));
-    setCart((prev) =>
-      prev.map((item) => {
-        const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
-        if (key === cartKeyOrProductId || item.productId === cartKeyOrProductId) {
-          return { ...item, quantity: qty };
+  const hydrateApiUserData = useCallback(async (userObj) => {
+    if (!userObj) return;
+    const isAdmin = userObj.role === 'admin';
+    const [cartRes, wishRes, addrRes, ordersRes] = await Promise.all([
+      cartApi.get().catch(() => ({ items: [] })),
+      wishlistApi.list().catch(() => []),
+      addressApi.list().catch(() => []),
+      isAdmin
+        ? adminApi.getOrders({ page: 0, size: 100 }).catch(() => ({ content: [] }))
+        : orderApi.listMyOrders().catch(() => []),
+    ]);
+
+    setCart(adaptApiCart(cartRes));
+    setWishlist((Array.isArray(wishRes) ? wishRes : []).map((p) => String(p.id)));
+    setAddresses((Array.isArray(addrRes) ? addrRes : []).map(adaptApiAddress).filter(Boolean));
+    const orderList = isAdmin
+      ? Array.isArray(ordersRes?.content)
+        ? ordersRes.content
+        : []
+      : Array.isArray(ordersRes)
+      ? ordersRes
+      : [];
+    setOrders(orderList.map(adaptApiOrder).filter(Boolean));
+
+    if (isAdmin) {
+      const [usersRes, statsRes] = await Promise.all([
+        adminApi.getUsers().catch(() => []),
+        adminApi.getDashboard().catch(() => null),
+      ]);
+      setApiUsers((Array.isArray(usersRes) ? usersRes : []).map(adaptApiUser).filter(Boolean));
+      setAdminDashboardStats(statsRes);
+    } else {
+      setApiUsers([]);
+      setAdminDashboardStats(null);
+    }
+  }, []);
+
+  const retryApiConnection = useCallback(async () => {
+    if (!isApiMode) return;
+    setApiStatus('connecting');
+    setApiError(null);
+    try {
+      await hydrateApiCatalog();
+      const token = getStoredToken();
+      if (token) {
+        try {
+          const me = await authApi.me();
+          const adaptedUser = adaptApiUser(me);
+          setCurrentUser(adaptedUser);
+          await hydrateApiUserData(adaptedUser);
+        } catch (authErr) {
+          if (authErr?.response?.status === 401) {
+            setStoredToken(null);
+            setCurrentUser(null);
+            setCart([]);
+            setWishlist([]);
+            setAddresses([]);
+            setOrders([]);
+            setApiUsers([]);
+          } else if (isNetworkError(authErr)) {
+            throw authErr;
+          }
         }
-        return item;
-      })
-    );
-  }, []);
+      }
+      setApiStatus('connected');
+    } catch (err) {
+      setApiStatus('offline');
+      setApiError(extractApiError(err));
+    }
+  }, [isApiMode, hydrateApiCatalog, hydrateApiUserData]);
 
-  const clearCart = useCallback(() => {
-    setCart([]);
-  }, []);
+  useEffect(() => {
+    if (!isApiMode) return;
+    onUnauthorized(() => {
+      setStoredToken(null);
+      setCurrentUser(null);
+      setCart([]);
+      setWishlist([]);
+      setAddresses([]);
+      setOrders([]);
+      setApiUsers([]);
+      setAdminDashboardStats(null);
+      setApiError('Your backend session has expired. Please sign in again.');
+    });
+    retryApiConnection();
+    return () => onUnauthorized(null);
+  }, [isApiMode, retryApiConnection]);
 
-  const cartCount = useMemo(
-    () => cart.reduce((sum, item) => sum + item.quantity, 0),
-    [cart]
-  );
-
-  // ── Wishlist actions ─────────────────────────────────────────────────────
-  const toggleWishlist = useCallback((productId) => {
-    setWishlist((prev) =>
-      prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId]
-    );
-  }, []);
-
-  const isInWishlist = useCallback(
-    (productId) => wishlist.includes(productId),
-    [wishlist]
-  );
-
-  const wishlistCount = wishlist.length;
-
-  // ── Dark mode toggle ─────────────────────────────────────────────────────
-  const toggleDarkMode = useCallback(() => {
-    setDarkMode((prev) => !prev);
-  }, []);
-
-  // ── Mock auth ─────────────────────────────────────────────────────────────
-  const allUsers = useMemo(
-    () =>
-      [...mockUsers, ...registeredUsers].map((u) => {
-        const safe = sanitizeUser(u);
-        return {
-          ...safe,
-          status: userStatuses[safe.id] || 'active',
-        };
-      }),
-    [registeredUsers, userStatuses]
-  );
-
+  // ── Activity Log Helper ──────────────────────────────────────────────────
   const appendActivity = useCallback((action, detail = '') => {
     const entry = {
       id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -271,15 +391,228 @@ export function StoreProvider({ children }) {
     setActivityLog((prev) => [entry, ...prev].slice(0, 20));
   }, []);
 
+  // ── Cart actions ─────────────────────────────────────────────────────────
+  const addToCart = useCallback(
+    async (productId, quantity = 1, maxStock = Infinity, variant = {}) => {
+      const qtyToAdd = Math.max(1, Number(quantity) || 1);
+      const selectedColor = variant?.selectedColor || '';
+      const selectedStorage = variant?.selectedStorage || '';
+
+      if (isApiMode) {
+        if (!currentUser || !getStoredToken()) {
+          const msg = 'Please sign in to save items to your cart in API mode.';
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+        try {
+          const res = await cartApi.addItem({
+            productId,
+            quantity: qtyToAdd,
+            selectedColor,
+            selectedStorage,
+          });
+          setCart(adaptApiCart(res));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not add item to cart.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      const key = getCartKey(productId, selectedColor, selectedStorage);
+      setCart((prev) => {
+        const existing = prev.find(
+          (item) =>
+            (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
+        );
+        if (existing) {
+          const nextQty = Math.min(maxStock, existing.quantity + qtyToAdd);
+          return prev.map((item) =>
+            (item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage)) === key
+              ? { ...item, cartKey: key, quantity: nextQty }
+              : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            cartKey: key,
+            productId,
+            quantity: Math.min(maxStock, qtyToAdd),
+            ...(selectedColor ? { selectedColor } : {}),
+            ...(selectedStorage ? { selectedStorage } : {}),
+          },
+        ];
+      });
+      return { ok: true };
+    },
+    [isApiMode, currentUser]
+  );
+
+  const removeFromCart = useCallback(
+    async (cartKeyOrProductId) => {
+      if (isApiMode) {
+        const row = cart.find(
+          (item) => item.cartKey === cartKeyOrProductId || item.productId === cartKeyOrProductId
+        );
+        if (!row?.apiCartItemId) return { ok: false, error: 'Cart item not found.' };
+        try {
+          const res = await cartApi.removeItem(row.apiCartItemId);
+          setCart(adaptApiCart(res));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not remove item from cart.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      setCart((prev) =>
+        prev.filter((item) => {
+          const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
+          return key !== cartKeyOrProductId && item.productId !== cartKeyOrProductId;
+        })
+      );
+      return { ok: true };
+    },
+    [isApiMode, cart]
+  );
+
+  const updateCartQuantity = useCallback(
+    async (cartKeyOrProductId, nextQty, maxStock = Infinity) => {
+      const qty = Math.max(1, Math.min(maxStock, Number(nextQty) || 1));
+      if (isApiMode) {
+        const row = cart.find(
+          (item) => item.cartKey === cartKeyOrProductId || item.productId === cartKeyOrProductId
+        );
+        if (!row?.apiCartItemId) return { ok: false, error: 'Cart item not found.' };
+        try {
+          const res = await cartApi.updateItem(row.apiCartItemId, qty);
+          setCart(adaptApiCart(res));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not update cart quantity.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      setCart((prev) =>
+        prev.map((item) => {
+          const key = item.cartKey || getCartKey(item.productId, item.selectedColor, item.selectedStorage);
+          if (key === cartKeyOrProductId || item.productId === cartKeyOrProductId) {
+            return { ...item, quantity: qty };
+          }
+          return item;
+        })
+      );
+      return { ok: true };
+    },
+    [isApiMode, cart]
+  );
+
+  const clearCart = useCallback(async () => {
+    if (isApiMode) {
+      if (!getStoredToken()) {
+        setCart([]);
+        return { ok: true };
+      }
+      try {
+        await cartApi.clear();
+        setCart([]);
+        setApiError(null);
+        return { ok: true };
+      } catch (err) {
+        const msg = extractApiError(err, 'Could not clear cart.');
+        setApiError(msg);
+        return { ok: false, error: msg };
+      }
+    }
+    setCart([]);
+    return { ok: true };
+  }, [isApiMode]);
+
+  const cartCount = useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart]
+  );
+
+  // ── Wishlist actions ─────────────────────────────────────────────────────
+  const toggleWishlist = useCallback(
+    async (productId) => {
+      if (isApiMode) {
+        if (!currentUser || !getStoredToken()) {
+          const msg = 'Please sign in to manage your wishlist in API mode.';
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+        const pid = String(productId);
+        const already = wishlist.includes(pid);
+        try {
+          if (already) {
+            await wishlistApi.remove(pid);
+            setWishlist((prev) => prev.filter((id) => id !== pid));
+          } else {
+            await wishlistApi.add(pid);
+            setWishlist((prev) => (prev.includes(pid) ? prev : [...prev, pid]));
+          }
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not update wishlist.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      setWishlist((prev) =>
+        prev.includes(productId)
+          ? prev.filter((id) => id !== productId)
+          : [...prev, productId]
+      );
+      return { ok: true };
+    },
+    [isApiMode, currentUser, wishlist]
+  );
+
+  const isInWishlist = useCallback(
+    (productId) => wishlist.includes(String(productId)) || wishlist.includes(productId),
+    [wishlist]
+  );
+
+  const wishlistCount = wishlist.length;
+
+  // ── Dark mode toggle ─────────────────────────────────────────────────────
+  const toggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => !prev);
+  }, []);
+
+  // ── Auth ─────────────────────────────────────────────────────────────────
+  const allUsers = useMemo(() => {
+    if (isApiMode) return apiUsers;
+    return [...mockUsers, ...registeredUsers].map((u) => {
+      const safe = sanitizeUser(u);
+      return {
+        ...safe,
+        status: userStatuses[safe.id] || 'active',
+      };
+    });
+  }, [isApiMode, apiUsers, registeredUsers, userStatuses]);
+
   const login = useCallback(
     (userId) => {
+      if (isApiMode) return;
       const user = allUsers.find((u) => u.id === userId) || mockUsers[0];
       const override = profileOverrides[user.id] || {};
       const safeUser = sanitizeUser({ ...user, ...override });
       setCurrentUser(safeUser);
       appendActivity('Signed in', `${safeUser.email} (${safeUser.role})`);
     },
-    [allUsers, profileOverrides, appendActivity]
+    [isApiMode, allUsers, profileOverrides, appendActivity]
   );
 
   const authenticateUser = useCallback(
@@ -291,6 +624,46 @@ export function StoreProvider({ children }) {
           ok: false,
           error: 'Invalid email or password. No matching account was found.',
         };
+      }
+
+      if (isApiMode) {
+        try {
+          const authData = await authApi.login(normalizedEmail, password);
+          const role = String(authData?.role || '').toUpperCase().includes('ADMIN')
+            ? 'admin'
+            : 'customer';
+          if (requiredRole === 'customer' && role === 'admin') {
+            return {
+              ok: false,
+              roleMismatch: true,
+              error: 'This is an administrator account. Please sign in through the Admin Console.',
+            };
+          }
+          if (requiredRole === 'admin' && role !== 'admin') {
+            return {
+              ok: false,
+              roleMismatch: true,
+              error: 'Access denied. Only administrator accounts can sign in to the Admin Console.',
+            };
+          }
+
+          setStoredToken(authData.token);
+          const adaptedUser = adaptApiUser(authData);
+          setCurrentUser(adaptedUser);
+          setApiStatus('connected');
+          setApiError(null);
+          await hydrateApiUserData(adaptedUser);
+          appendActivity('Signed in (API)', `${adaptedUser.email} (${adaptedUser.role})`);
+          return { ok: true, user: adaptedUser };
+        } catch (err) {
+          if (isNetworkError(err)) {
+            setApiStatus('offline');
+          }
+          return {
+            ok: false,
+            error: extractApiError(err, 'Invalid email or password.'),
+          };
+        }
       }
 
       const checkRoleAndFinish = (userObj) => {
@@ -321,7 +694,7 @@ export function StoreProvider({ children }) {
         return { ok: true, user: safeUser };
       };
 
-      // 1. Preserve static demo account behavior
+      // 1. Static demo account behavior (mock mode only)
       const demoUser = mockUsers.find(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
@@ -329,7 +702,7 @@ export function StoreProvider({ children }) {
         return checkRoleAndFinish(demoUser);
       }
 
-      // 2. Authenticate registered mock users via salted PBKDF2 hash
+      // 2. Registered mock users via salted PBKDF2 hash
       const regUser = registeredUsers.find(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
@@ -340,7 +713,6 @@ export function StoreProvider({ children }) {
         };
       }
 
-      // Handle legacy Step 12 profile-only records (no passwordSalt / passwordHash)
       if (!regUser.passwordSalt || !regUser.passwordHash) {
         return {
           ok: false,
@@ -364,12 +736,38 @@ export function StoreProvider({ children }) {
 
       return checkRoleAndFinish(regUser);
     },
-    [registeredUsers, profileOverrides, userStatuses, appendActivity]
+    [isApiMode, hydrateApiUserData, registeredUsers, profileOverrides, userStatuses, appendActivity]
   );
 
   const register = useCallback(
-    async ({ name, email, password }) => {
+    async ({ name, email, password, phone }) => {
       const normalizedEmail = String(email || '').trim().toLowerCase();
+
+      if (isApiMode) {
+        try {
+          const authData = await authApi.register({
+            name: String(name || '').trim(),
+            email: normalizedEmail,
+            password,
+            phone: phone || '',
+          });
+          setStoredToken(authData.token);
+          const adaptedUser = adaptApiUser(authData);
+          setCurrentUser(adaptedUser);
+          setApiStatus('connected');
+          setApiError(null);
+          await hydrateApiUserData(adaptedUser);
+          appendActivity('Registered (API)', adaptedUser.email);
+          return { ok: true, user: adaptedUser };
+        } catch (err) {
+          if (isNetworkError(err)) setApiStatus('offline');
+          return {
+            ok: false,
+            error: extractApiError(err, 'Registration failed. Please check your details.'),
+          };
+        }
+      }
+
       const inStaticUsers = mockUsers.some(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
@@ -413,11 +811,11 @@ export function StoreProvider({ children }) {
       setCurrentUser(safeUser);
       return { ok: true, user: safeUser };
     },
-    [registeredUsers, addresses, wishlist.length, orders.length]
+    [isApiMode, hydrateApiUserData, appendActivity, registeredUsers, addresses, wishlist.length, orders.length]
   );
 
   const updateProfile = useCallback(
-    ({ name, phone }) => {
+    async ({ name, phone }) => {
       if (!currentUser) {
         return { ok: false, error: 'You must be signed in to update your profile.' };
       }
@@ -425,6 +823,22 @@ export function StoreProvider({ children }) {
       const trimmedPhone = String(phone || '').trim();
       if (trimmedName.length < 2) {
         return { ok: false, error: 'Name must be at least 2 characters.' };
+      }
+
+      if (isApiMode) {
+        try {
+          const updated = await authApi.updateProfile({
+            fullName: trimmedName,
+            phone: trimmedPhone,
+          });
+          const adapted = adaptApiUser(updated);
+          setCurrentUser(adapted);
+          setApiError(null);
+          appendActivity('Updated profile (API)', adapted.email);
+          return { ok: true, user: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not update profile.') };
+        }
       }
 
       const updatedUser = {
@@ -450,7 +864,7 @@ export function StoreProvider({ children }) {
       appendActivity('Updated profile', `Name/phone updated for ${currentUser.email}`);
       return { ok: true, user: updatedUser };
     },
-    [currentUser, appendActivity]
+    [isApiMode, currentUser, appendActivity]
   );
 
   const changeMockPassword = useCallback(
@@ -458,6 +872,17 @@ export function StoreProvider({ children }) {
       if (!currentUser) {
         return { ok: false, error: 'You must be signed in.' };
       }
+
+      if (isApiMode) {
+        try {
+          await authApi.changePassword({ currentPassword, newPassword });
+          appendActivity('Changed password (API)', currentUser.email);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not change password.') };
+        }
+      }
+
       const regUser = registeredUsers.find((u) => u.id === currentUser.id);
       if (!regUser) {
         return {
@@ -486,7 +911,7 @@ export function StoreProvider({ children }) {
       appendActivity('Changed password', 'Updated PBKDF2 mock credential');
       return { ok: true };
     },
-    [currentUser, registeredUsers, appendActivity]
+    [isApiMode, currentUser, registeredUsers, appendActivity]
   );
 
   const updateNotificationPrefs = useCallback(
@@ -501,77 +926,208 @@ export function StoreProvider({ children }) {
     if (currentUser) {
       appendActivity('Signed out', currentUser.email);
     }
+    if (isApiMode) {
+      setStoredToken(null);
+      setCart([]);
+      setWishlist([]);
+      setAddresses([]);
+      setOrders([]);
+      setApiUsers([]);
+      setAdminDashboardStats(null);
+      setAppliedCoupon(null);
+      setLastOrder(null);
+    }
     setCurrentUser(null);
-  }, [currentUser, appendActivity]);
+  }, [isApiMode, currentUser, appendActivity]);
 
-  // ── Addresses & Mock Orders ───────────────────────────────────────────────
-  const addAddress = useCallback((addr) => {
-    const newAddr = {
-      ...addr,
-      id: `addr-${Date.now()}`,
-      isCustom: true,
-      isDefault: Boolean(addr?.isDefault),
-    };
-    setAddresses((prev) => {
-      const shouldBeDefault = prev.length === 0 || Boolean(addr?.isDefault);
-      const created = { ...newAddr, isDefault: shouldBeDefault };
-      if (shouldBeDefault) {
-        return [...prev.map((a) => ({ ...a, isDefault: false })), created];
-      }
-      return [...prev, created];
-    });
-    return newAddr;
-  }, []);
-
-  const updateAddress = useCallback((id, updates) => {
-    setAddresses((prev) => {
-      const exists = prev.some((a) => a.id === id);
-      if (!exists) return prev;
-
-      if (updates?.isDefault === true) {
-        return prev.map((a) =>
-          a.id === id
-            ? { ...a, ...updates, isDefault: true }
-            : { ...a, isDefault: false }
-        );
+  // ── Addresses & Orders ────────────────────────────────────────────────────
+  const addAddress = useCallback(
+    async (addr) => {
+      if (isApiMode) {
+        try {
+          const created = await addressApi.create(toBackendAddressPayload(addr));
+          const list = await addressApi.list();
+          setAddresses((Array.isArray(list) ? list : []).map(adaptApiAddress).filter(Boolean));
+          setApiError(null);
+          return adaptApiAddress(created);
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not add address.');
+          setApiError(msg);
+          return { error: msg };
+        }
       }
 
-      const next = prev.map((a) => (a.id === id ? { ...a, ...updates } : a));
-      if (next.length > 0 && !next.some((a) => a.isDefault)) {
-        const fallbackIdx = next.findIndex((a) => a.id !== id);
-        const targetIdx = fallbackIdx !== -1 ? fallbackIdx : 0;
-        return next.map((a, idx) => ({ ...a, isDefault: idx === targetIdx }));
-      }
-      return next;
-    });
-  }, []);
+      const newAddr = {
+        ...addr,
+        id: `addr-${Date.now()}`,
+        isCustom: true,
+        isDefault: Boolean(addr?.isDefault),
+      };
+      setAddresses((prev) => {
+        const shouldBeDefault = prev.length === 0 || Boolean(addr?.isDefault);
+        const created = { ...newAddr, isDefault: shouldBeDefault };
+        if (shouldBeDefault) {
+          return [...prev.map((a) => ({ ...a, isDefault: false })), created];
+        }
+        return [...prev, created];
+      });
+      return newAddr;
+    },
+    [isApiMode]
+  );
 
-  const deleteAddress = useCallback((id) => {
-    setAddresses((prev) => {
-      const remaining = prev.filter((a) => a.id !== id);
-      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
-        return remaining.map((a, idx) => ({ ...a, isDefault: idx === 0 }));
+  const updateAddress = useCallback(
+    async (id, updates) => {
+      if (isApiMode) {
+        try {
+          const current = addresses.find((a) => a.id === id) || {};
+          await addressApi.update(id, toBackendAddressPayload({ ...current, ...updates }));
+          const list = await addressApi.list();
+          setAddresses((Array.isArray(list) ? list : []).map(adaptApiAddress).filter(Boolean));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not update address.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
       }
-      return remaining;
-    });
-  }, []);
 
-  const setDefaultAddress = useCallback((id) => {
-    setAddresses((prev) => {
-      if (!prev.some((a) => a.id === id)) return prev;
-      return prev.map((a) => ({ ...a, isDefault: a.id === id }));
-    });
-  }, []);
+      setAddresses((prev) => {
+        const exists = prev.some((a) => a.id === id);
+        if (!exists) return prev;
+
+        if (updates?.isDefault === true) {
+          return prev.map((a) =>
+            a.id === id
+              ? { ...a, ...updates, isDefault: true }
+              : { ...a, isDefault: false }
+          );
+        }
+
+        const next = prev.map((a) => (a.id === id ? { ...a, ...updates } : a));
+        if (next.length > 0 && !next.some((a) => a.isDefault)) {
+          const fallbackIdx = next.findIndex((a) => a.id !== id);
+          const targetIdx = fallbackIdx !== -1 ? fallbackIdx : 0;
+          return next.map((a, idx) => ({ ...a, isDefault: idx === targetIdx }));
+        }
+        return next;
+      });
+      return { ok: true };
+    },
+    [isApiMode, addresses]
+  );
+
+  const deleteAddress = useCallback(
+    async (id) => {
+      if (isApiMode) {
+        try {
+          await addressApi.remove(id);
+          const list = await addressApi.list();
+          setAddresses((Array.isArray(list) ? list : []).map(adaptApiAddress).filter(Boolean));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not delete address.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      setAddresses((prev) => {
+        const remaining = prev.filter((a) => a.id !== id);
+        if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+          return remaining.map((a, idx) => ({ ...a, isDefault: idx === 0 }));
+        }
+        return remaining;
+      });
+      return { ok: true };
+    },
+    [isApiMode]
+  );
+
+  const setDefaultAddress = useCallback(
+    async (id) => {
+      if (isApiMode) {
+        try {
+          await addressApi.setDefault(id);
+          const list = await addressApi.list();
+          setAddresses((Array.isArray(list) ? list : []).map(adaptApiAddress).filter(Boolean));
+          setApiError(null);
+          return { ok: true };
+        } catch (err) {
+          const msg = extractApiError(err, 'Could not set default address.');
+          setApiError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+
+      setAddresses((prev) => {
+        if (!prev.some((a) => a.id === id)) return prev;
+        return prev.map((a) => ({ ...a, isDefault: a.id === id }));
+      });
+      return { ok: true };
+    },
+    [isApiMode]
+  );
 
   const placeMockOrder = useCallback(
-    (orderPayload, options = {}) => {
+    async (orderPayload, options = {}) => {
       const { isBuyNow = false } = options;
+
+      if (isApiMode) {
+        if (!currentUser || !getStoredToken()) {
+          return { ok: false, error: 'Please sign in before placing an order.' };
+        }
+        try {
+          // If Buy Now mode is used, add the item to backend cart first? Better: only checkout backend cart
+          // and never fake a backend order.
+          if (isBuyNow && buyNowItem?.productId) {
+            await cartApi.addItem({
+              productId: buyNowItem.productId,
+              quantity: Math.max(1, Number(buyNowItem.quantity) || 1),
+              selectedColor: buyNowItem.selectedColor || null,
+              selectedStorage: buyNowItem.selectedStorage || null,
+            });
+          }
+
+          const addr = orderPayload?.shippingAddress;
+          const shippingStr = addr
+            ? `${addr.fullName || ''}, ${addr.address || ''}, ${addr.city || ''}, ${addr.state || ''} - ${addr.postalCode || ''}. Phone: ${addr.phone || ''}`
+            : '';
+
+          const res = await orderApi.checkout({
+            addressId: orderPayload?.addressId || undefined,
+            shippingAddress: shippingStr,
+            deliveryMethod: orderPayload?.deliveryMethod || 'Standard Delivery',
+            paymentMethod: orderPayload?.paymentMethod || 'Cash on Delivery',
+            couponCode: isBuyNow ? undefined : appliedCoupon || undefined,
+          });
+
+          const adaptedOrder = adaptApiOrder(res);
+          setLastOrder(adaptedOrder);
+          setOrders((prev) => [adaptedOrder, ...prev.filter((o) => o.id !== adaptedOrder.id)]);
+          setCart([]);
+          setAppliedCoupon(null);
+          if (isBuyNow) setBuyNowItem(null);
+          // Refresh catalog stock from authoritative backend
+          hydrateApiCatalog().catch(() => {});
+          appendActivity('Placed order (API)', adaptedOrder.orderNumber);
+          return { ok: true, order: adaptedOrder };
+        } catch (err) {
+          if (isNetworkError(err)) setApiStatus('offline');
+          return {
+            ok: false,
+            error: extractApiError(err, 'Could not place order. Please try again.'),
+          };
+        }
+      }
+
       const items = Array.isArray(orderPayload?.items) ? orderPayload.items : [];
       if (items.length === 0) {
         return { ok: false, error: 'Cannot place an order with no items.' };
       }
 
-      // Revalidate inventory and availability against live catalog before committing order
       const qtyByProductId = new Map();
       for (const item of items) {
         const qty = Math.max(1, Math.floor(Number(item.quantity) || 0));
@@ -597,7 +1153,6 @@ export function StoreProvider({ children }) {
         }
       }
 
-      // Generate collision-free order ID & number
       const existingIds = new Set(orders.map((o) => o.id));
       let attempt = 0;
       let suffix = String(Date.now()).slice(-6);
@@ -627,7 +1182,6 @@ export function StoreProvider({ children }) {
         ...orderPayload,
       };
 
-      // Atomic stock decrement preserving unrelated product fields & historical order snapshots
       setProducts((prev) =>
         prev.map((p) => {
           const orderedQty = qtyByProductId.get(p.id);
@@ -652,12 +1206,12 @@ export function StoreProvider({ children }) {
       }
       return { ok: true, order: newOrder };
     },
-    [products, orders, currentUser, appendActivity]
+    [isApiMode, currentUser, buyNowItem, appliedCoupon, hydrateApiCatalog, products, orders, appendActivity]
   );
 
   // ── Admin Catalog, Category, Order, and User Management ──────────────────
   const getProductById = useCallback(
-    (id) => products.find((p) => p.id === id) || null,
+    (id) => products.find((p) => String(p.id) === String(id)) || null,
     [products]
   );
 
@@ -672,11 +1226,21 @@ export function StoreProvider({ children }) {
   );
 
   const addProduct = useCallback(
-    (payload) => {
+    async (payload) => {
+      if (isApiMode) {
+        try {
+          const created = await productApi.createJson(toBackendProductPayload(payload, categories));
+          const adapted = adaptApiProduct(created);
+          await hydrateApiCatalog();
+          appendActivity('Added product (API)', adapted.name);
+          return { ok: true, product: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not create product.') };
+        }
+      }
+
       const name = String(payload?.name || '').trim();
-      const slug = String(payload?.slug || '')
-        .trim()
-        .toLowerCase();
+      const slug = String(payload?.slug || '').trim().toLowerCase();
       const brand = String(payload?.brand || '').trim();
       const category = String(payload?.category || '').trim().toLowerCase();
       const price = Number(payload?.price);
@@ -747,13 +1311,37 @@ export function StoreProvider({ children }) {
       appendActivity('Added product', created.name);
       return { ok: true, product: created };
     },
-    [products, appendActivity]
+    [isApiMode, categories, hydrateApiCatalog, products, appendActivity]
   );
 
   const updateProduct = useCallback(
-    (id, updates) => {
-      const existing = products.find((p) => p.id === id);
+    async (id, updates) => {
+      const existing = products.find((p) => String(p.id) === String(id));
       if (!existing) return { ok: false, error: 'Product not found.' };
+
+      if (isApiMode) {
+        try {
+          const isStockOnly = Object.keys(updates).every((k) =>
+            ['stock', 'adminLowStockAlert', 'isAvailable'].includes(k)
+          );
+          const updated = isStockOnly
+            ? await productApi.updateStock(existing.apiId ?? id, {
+                ...(updates.stock !== undefined ? { stockQuantity: Math.max(0, Math.floor(Number(updates.stock))) } : {}),
+                ...(updates.adminLowStockAlert !== undefined ? { lowStockAlert: Math.max(0, Math.floor(Number(updates.adminLowStockAlert))) } : {}),
+                ...(updates.isAvailable !== undefined ? { productAvailable: Boolean(updates.isAvailable) } : {}),
+              })
+            : await productApi.updateJson(
+                existing.apiId ?? id,
+                toBackendProductPayload({ ...existing, ...updates }, categories)
+              );
+          const adapted = adaptApiProduct(updated);
+          await hydrateApiCatalog();
+          appendActivity('Updated product (API)', adapted.name);
+          return { ok: true, product: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not update product.') };
+        }
+      }
 
       const nextName =
         updates.name !== undefined ? String(updates.name).trim() : existing.name;
@@ -818,26 +1406,53 @@ export function StoreProvider({ children }) {
       appendActivity('Updated product', updated.name);
       return { ok: true, product: updated };
     },
-    [products, appendActivity]
+    [isApiMode, products, categories, hydrateApiCatalog, appendActivity]
   );
 
   const deleteProduct = useCallback(
-    (id) => {
-      const target = products.find((p) => p.id === id);
+    async (id) => {
+      const target = products.find((p) => String(p.id) === String(id));
       if (!target) return { ok: false, error: 'Product not found.' };
+
+      if (isApiMode) {
+        try {
+          await productApi.remove(target.apiId ?? id);
+          await hydrateApiCatalog();
+          appendActivity('Deleted product (API)', target.name);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not delete product.') };
+        }
+      }
+
       setProducts((prev) => prev.filter((p) => p.id !== id));
       appendActivity('Deleted product', target.name);
       return { ok: true };
     },
-    [products, appendActivity]
+    [isApiMode, products, hydrateApiCatalog, appendActivity]
   );
 
   const addCategory = useCallback(
-    (payload) => {
+    async (payload) => {
+      if (isApiMode) {
+        try {
+          const created = await categoryApi.create({
+            name: String(payload?.name || '').trim(),
+            description: String(payload?.description || '').trim(),
+            imageUrl: String(payload?.image || '').trim() || undefined,
+            active: payload?.status !== 'inactive',
+          });
+          const adapted = adaptApiCategory(created);
+          await hydrateApiCatalog();
+          appendActivity('Added category (API)', adapted.name);
+          return { ok: true, category: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not create category.') };
+        }
+      }
+
       const name = String(payload?.name || '').trim();
-      const slug = String(payload?.slug || '')
-        .trim()
-        .toLowerCase();
+      const slug = String(payload?.slug || '').trim().toLowerCase() || toSlug(name);
       if (!name || !slug) {
         return { ok: false, error: 'Category name and slug are required.' };
       }
@@ -866,13 +1481,30 @@ export function StoreProvider({ children }) {
       appendActivity('Added category', created.name);
       return { ok: true, category: created };
     },
-    [categories, appendActivity]
+    [isApiMode, categories, hydrateApiCatalog, appendActivity]
   );
 
   const updateCategory = useCallback(
-    (id, updates) => {
-      const existing = categories.find((c) => c.id === id);
+    async (id, updates) => {
+      const existing = categories.find((c) => String(c.id) === String(id));
       if (!existing) return { ok: false, error: 'Category not found.' };
+
+      if (isApiMode) {
+        try {
+          const updated = await categoryApi.update(existing.apiId ?? id, {
+            name: updates.name !== undefined ? String(updates.name).trim() : existing.name,
+            description: updates.description !== undefined ? updates.description : existing.description,
+            imageUrl: updates.image !== undefined ? updates.image : existing.image,
+            active: (updates.status ?? existing.status) !== 'inactive',
+          });
+          const adapted = adaptApiCategory(updated);
+          await hydrateApiCatalog();
+          appendActivity('Updated category (API)', adapted.name);
+          return { ok: true, category: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not update category.') };
+        }
+      }
 
       const nextName =
         updates.name !== undefined ? String(updates.name).trim() : existing.name;
@@ -917,13 +1549,27 @@ export function StoreProvider({ children }) {
       appendActivity('Updated category', updated.name);
       return { ok: true, category: updated };
     },
-    [categories, appendActivity]
+    [isApiMode, categories, hydrateApiCatalog, appendActivity]
   );
 
   const deleteCategory = useCallback(
-    (id, { reassignToSlug } = {}) => {
-      const existing = categories.find((c) => c.id === id);
+    async (id, { reassignToSlug } = {}) => {
+      const existing = categories.find((c) => String(c.id) === String(id));
       if (!existing) return { ok: false, error: 'Category not found.' };
+
+      if (isApiMode) {
+        try {
+          const targetCat = reassignToSlug
+            ? categories.find((c) => c.slug === reassignToSlug)
+            : null;
+          await categoryApi.remove(existing.apiId ?? id, targetCat?.apiId ?? null);
+          await hydrateApiCatalog();
+          appendActivity('Deleted category (API)', existing.name);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not delete category.') };
+        }
+      }
 
       const affected = products.filter(
         (p) => p.category === existing.slug || p.subcategory === existing.slug
@@ -949,13 +1595,29 @@ export function StoreProvider({ children }) {
       appendActivity('Deleted category', existing.name);
       return { ok: true };
     },
-    [categories, products, appendActivity]
+    [isApiMode, categories, hydrateApiCatalog, products, appendActivity]
   );
 
   const updateOrderStatus = useCallback(
-    (orderId, nextStatus, note = '') => {
-      const order = orders.find((o) => o.id === orderId);
+    async (orderId, nextStatus, note = '') => {
+      const order = orders.find((o) => String(o.id) === String(orderId));
       if (!order) return { ok: false, error: 'Order not found.' };
+
+      if (isApiMode) {
+        try {
+          const updated = await adminApi.updateOrderStatus(
+            order.apiId ?? orderId,
+            toBackendOrderStatus(nextStatus)
+          );
+          const adapted = adaptApiOrder(updated);
+          setOrders((prev) => prev.map((o) => (String(o.id) === String(orderId) ? adapted : o)));
+          hydrateApiCatalog().catch(() => {});
+          appendActivity('Updated order status (API)', `${adapted.orderNumber} → ${nextStatus}`);
+          return { ok: true, order: adapted };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not update order status.') };
+        }
+      }
 
       const cur = String(order.status || 'Processing');
       if (cur === nextStatus) {
@@ -1001,16 +1663,33 @@ export function StoreProvider({ children }) {
       appendActivity('Updated order status', `${order.orderNumber} → ${nextStatus}`);
       return { ok: true };
     },
-    [orders, appendActivity]
+    [isApiMode, orders, hydrateApiCatalog, appendActivity]
   );
 
   const toggleUserStatus = useCallback(
-    (userId) => {
-      const target = allUsers.find((u) => u.id === userId);
+    async (userId) => {
+      const target = allUsers.find((u) => String(u.id) === String(userId));
       if (!target) return { ok: false, error: 'User not found.' };
       if (target.role === 'admin') {
         return { ok: false, error: 'Administrator accounts cannot be deactivated here.' };
       }
+
+      if (isApiMode) {
+        const nextActive = target.status === 'disabled';
+        try {
+          const updated = await adminApi.updateUserStatus(target.apiId ?? userId, nextActive);
+          const adapted = adaptApiUser(updated);
+          setApiUsers((prev) => prev.map((u) => (String(u.id) === String(userId) ? adapted : u)));
+          appendActivity(
+            nextActive ? 'Activated user (API)' : 'Deactivated user (API)',
+            target.email
+          );
+          return { ok: true, status: adapted.status };
+        } catch (err) {
+          return { ok: false, error: extractApiError(err, 'Could not update user status.') };
+        }
+      }
+
       const nextStatus = userStatuses[userId] === 'disabled' ? 'active' : 'disabled';
       setUserStatuses((prev) => ({ ...prev, [userId]: nextStatus }));
       appendActivity(
@@ -1019,7 +1698,7 @@ export function StoreProvider({ children }) {
       );
       return { ok: true, status: nextStatus };
     },
-    [allUsers, userStatuses, appendActivity]
+    [isApiMode, allUsers, userStatuses, appendActivity]
   );
 
   const recordRecentlyViewed = useCallback((productId) => {
@@ -1045,6 +1724,15 @@ export function StoreProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      // Data source mode
+      dataSource,
+      isApiMode,
+      apiStatus,
+      apiError,
+      clearApiError,
+      switchDataSource,
+      retryApiConnection,
+      adminDashboardStats,
       // Cart
       cart,
       cartCount,
@@ -1105,7 +1793,67 @@ export function StoreProvider({ children }) {
       buyNowItem,
       setBuyNowItem,
     }),
-    [cart, cartCount, addToCart, removeFromCart, updateCartQuantity, clearCart, wishlist, wishlistCount, toggleWishlist, isInWishlist, darkMode, toggleDarkMode, currentUser, allUsers, login, authenticateUser, register, logout, updateProfile, changeMockPassword, notificationPrefs, updateNotificationPrefs, activityLog, products, categories, mainCategories, getProductById, getProductBySlug, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, updateOrderStatus, toggleUserStatus, recentlyViewed, recordRecentlyViewed, recentSearches, addRecentSearch, clearRecentSearches, appliedCoupon, addresses, addAddress, updateAddress, deleteAddress, setDefaultAddress, orders, lastOrder, placeMockOrder, buyNowItem]
+    [
+      dataSource,
+      isApiMode,
+      apiStatus,
+      apiError,
+      clearApiError,
+      switchDataSource,
+      retryApiConnection,
+      adminDashboardStats,
+      cart,
+      cartCount,
+      addToCart,
+      removeFromCart,
+      updateCartQuantity,
+      clearCart,
+      wishlist,
+      wishlistCount,
+      toggleWishlist,
+      isInWishlist,
+      darkMode,
+      toggleDarkMode,
+      currentUser,
+      allUsers,
+      login,
+      authenticateUser,
+      register,
+      logout,
+      updateProfile,
+      changeMockPassword,
+      notificationPrefs,
+      updateNotificationPrefs,
+      activityLog,
+      products,
+      categories,
+      mainCategories,
+      getProductById,
+      getProductBySlug,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      addCategory,
+      updateCategory,
+      deleteCategory,
+      updateOrderStatus,
+      toggleUserStatus,
+      recentlyViewed,
+      recordRecentlyViewed,
+      recentSearches,
+      addRecentSearch,
+      clearRecentSearches,
+      appliedCoupon,
+      addresses,
+      addAddress,
+      updateAddress,
+      deleteAddress,
+      setDefaultAddress,
+      orders,
+      lastOrder,
+      placeMockOrder,
+      buyNowItem,
+    ]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -1120,4 +1868,3 @@ export function useStore() {
 }
 
 export default StoreContext;
-

@@ -163,7 +163,7 @@ export default function AdminProductsSection() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -193,8 +193,8 @@ export default function AdminProductsSection() {
     };
 
     const res = editingProduct
-      ? updateProduct(editingProduct.id, payload)
-      : addProduct(payload);
+      ? await updateProduct(editingProduct.id, payload)
+      : await addProduct(payload);
 
     if (!res.ok) {
       setFormError(res.error);
@@ -210,25 +210,29 @@ export default function AdminProductsSection() {
     });
   };
 
-  const handleToggleAvailability = (p) => {
+  const handleToggleAvailability = async (p) => {
     const nextAvail = p.isAvailable === false;
-    const res = updateProduct(p.id, { isAvailable: nextAvail });
+    const res = await updateProduct(p.id, { isAvailable: nextAvail });
     if (res.ok) {
       setNotice({
         type: 'success',
         text: `${p.name} is now ${nextAvail ? 'available' : 'hidden'} on the storefront.`,
       });
+    } else {
+      setNotice({ type: 'error', text: res.error });
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    const res = deleteProduct(deleteTarget.id);
+    const res = await deleteProduct(deleteTarget.id);
     if (res.ok) {
       setNotice({
         type: 'success',
         text: `Deleted "${deleteTarget.name}". Existing order snapshots remain intact.`,
       });
+    } else {
+      setNotice({ type: 'error', text: res.error });
     }
     setDeleteTarget(null);
   };

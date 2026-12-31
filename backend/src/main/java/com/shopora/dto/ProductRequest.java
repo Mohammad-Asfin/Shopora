@@ -12,6 +12,8 @@ public class ProductRequest {
     @NotBlank(message = "Product name is required")
     private String name;
 
+    private String slug;
+
     private String description;
 
     private String brand;
@@ -31,9 +33,14 @@ public class ProductRequest {
     @Min(value = 0, message = "Stock quantity cannot be negative")
     private int stockQuantity;
 
+    @Min(value = 0, message = "Low stock alert cannot be negative")
+    private Integer lowStockAlert;
+
     private Date releaseDate;
 
-    private boolean productAvailable;
+    private Boolean available;
+
+    private boolean productAvailable = true;
 
     private String imageUrl;
 
@@ -64,6 +71,15 @@ public class ProductRequest {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+
+    public Integer getLowStockAlert() { return lowStockAlert; }
+    public void setLowStockAlert(Integer lowStockAlert) { this.lowStockAlert = lowStockAlert; }
+
+    public Boolean getAvailable() { return available; }
+    public void setAvailable(Boolean available) { this.available = available; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

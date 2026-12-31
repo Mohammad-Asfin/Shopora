@@ -29,18 +29,26 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    @Column(nullable = false)
+    private Boolean active = true;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public User() {}
 
     public User(Long id, String email, String password, String fullName, String phone, Role role, LocalDateTime createdAt) {
+        this(id, email, password, fullName, phone, role, true, createdAt);
+    }
+
+    public User(Long id, String email, String password, String fullName, String phone, Role role, Boolean active, LocalDateTime createdAt) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.fullName = fullName;
         this.phone = phone;
         this.role = role;
+        this.active = active != null ? active : true;
         this.createdAt = createdAt;
     }
 
@@ -49,6 +57,9 @@ public class User {
         this.createdAt = LocalDateTime.now();
         if (this.role == null) {
             this.role = Role.ROLE_USER;
+        }
+        if (this.active == null) {
+            this.active = true;
         }
     }
 
@@ -70,6 +81,10 @@ public class User {
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
 
+    public boolean isActive() { return active == null || active; }
+    public Boolean getActive() { return active; }
+    public void setActive(Boolean active) { this.active = active != null ? active : true; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
@@ -82,6 +97,7 @@ public class User {
         private String fullName;
         private String phone;
         private Role role;
+        private Boolean active = true;
         private LocalDateTime createdAt;
 
         public Builder id(Long id) { this.id = id; return this; }
@@ -90,10 +106,11 @@ public class User {
         public Builder fullName(String fullName) { this.fullName = fullName; return this; }
         public Builder phone(String phone) { this.phone = phone; return this; }
         public Builder role(Role role) { this.role = role; return this; }
+        public Builder active(Boolean active) { this.active = active; return this; }
         public Builder createdAt(LocalDateTime createdAt) { this.createdAt = createdAt; return this; }
 
         public User build() {
-            return new User(id, email, password, fullName, phone, role, createdAt);
+            return new User(id, email, password, fullName, phone, role, active, createdAt);
         }
     }
 }

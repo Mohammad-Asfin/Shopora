@@ -7,7 +7,14 @@ spring.datasource.password=${DB_PASSWORD:YOUR_LOCAL_MYSQL_PASSWORD}
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
 
-# Initial Local Admin Account
+# JWT Secret (override with a 32+ character random secret in production)
+shopora.jwt.secret=${JWT_SECRET:replace_with_a_strong_32_plus_char_local_secret_key}
+
+# CORS
+shopora.cors.allowed-origins=${FRONTEND_URL:http://localhost:5173,http://localhost:3000,https://shopora-rouge.vercel.app}
+
+# Local Seed Data (enabled ONLY in local/dev/test profiles)
+shopora.seed.enabled=true
 shopora.admin.email=admin@shopora.com
 shopora.admin.password=CHANGE_ME_IN_PRODUCTION
 shopora.admin.name=Shopora Administrator

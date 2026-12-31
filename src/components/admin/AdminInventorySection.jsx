@@ -47,14 +47,16 @@ export default function AdminInventorySection() {
     return list;
   }, [classified, query, statusFilter, sortBy]);
 
-  const handleStepStock = (p, delta) => {
+  const handleStepStock = async (p, delta) => {
     const next = Math.max(0, p.stock + delta);
-    const res = updateProduct(p.id, { stock: next });
+    const res = await updateProduct(p.id, { stock: next });
     if (res.ok) {
       setNotice({
         type: 'success',
         text: `Updated "${p.name}" stock to ${next} units.`,
       });
+    } else {
+      setNotice({ type: 'error', text: res.error });
     }
   };
 
@@ -64,7 +66,7 @@ export default function AdminInventorySection() {
     setDraftAlert(String(p.alert));
   };
 
-  const saveEdit = (p) => {
+  const saveEdit = async (p) => {
     const s = Number(draftStock);
     const a = Number(draftAlert);
     if (!Number.isFinite(s) || s < 0 || !Number.isFinite(a) || a < 0) {
@@ -74,7 +76,7 @@ export default function AdminInventorySection() {
       });
       return;
     }
-    const res = updateProduct(p.id, { stock: s, adminLowStockAlert: a });
+    const res = await updateProduct(p.id, { stock: s, adminLowStockAlert: a });
     if (!res.ok) {
       setNotice({ type: 'error', text: res.error });
       return;

@@ -53,7 +53,7 @@ export default function ShippingAddressSection({
     setChangingAddress(true);
   }
 
-  function handleSaveAddress(e) {
+  async function handleSaveAddress(e) {
     e.preventDefault();
     const validation = validateAddressForm(form);
     if (Object.keys(validation).length > 0) {
@@ -70,11 +70,13 @@ export default function ShippingAddressSection({
       postalCode: form.postalCode.trim(),
     };
     if (editingId) {
-      onUpdateAddress(editingId, payload);
+      await onUpdateAddress(editingId, payload);
       onSelectAddress(editingId);
     } else {
-      const created = onAddAddress(payload);
-      onSelectAddress(created.id);
+      const created = await onAddAddress(payload);
+      if (created?.id) {
+        onSelectAddress(created.id);
+      }
     }
     setFormOpen(false);
     setChangingAddress(false);

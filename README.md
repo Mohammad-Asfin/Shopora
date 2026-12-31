@@ -3,9 +3,9 @@
 > **Shop Smart. Live Better.**  
 > A modern e-commerce storefront and administrator console built with **React 18**, **Vite**, and **Tailwind CSS**, paired with a **Spring Boot 3 (Java 21)** REST API backend in `backend/`.
 
-- **Production URL**: https://shopora-eosin.vercel.app/
+- **Production URL**: https://shopora-rouge.vercel.app/
 - **GitHub Repository**: https://github.com/Mohammad-Asfin/Shopora.git
-- **Project Status**: Frontend storefront and Admin Console are live in standalone mock-data mode (`DATA_SOURCE = 'mock'`) on Vercel; the Spring Boot backend in `backend/` is implemented separately and ready for future API integration.
+- **Project Status**: Frontend storefront and Admin Console are live in default standalone mock-data mode (`VITE_DATA_SOURCE=mock`) on Vercel; full dual-mode API integration (`VITE_DATA_SOURCE=api`) connects cleanly to the **Spring Boot 3.3.4 + MySQL** backend in `backend/`.
 
 ---
 
@@ -91,7 +91,7 @@ Repository visual assets committed in the codebase:
 - **API Docs**: Springdoc OpenAPI / Swagger UI `2.6.0`
 - **Testing**: `spring-boot-starter-test`, `spring-security-test`, H2 in-memory database (`com.h2database:h2`)
 
-> **Integration Note**: The React frontend currently runs in standalone mock mode (`DATA_SOURCE = 'mock'` in `src/config/dataMode.js`) and is not yet wired to call the Spring Boot backend at runtime.
+> **Dual-Mode Integration**: Shopora permanently supports **both** `mock` mode (standalone offline `localStorage`, zero backend needed) and `api` mode (Spring Boot 3.3.4 + MySQL REST API via `src/services/api/*`). Switch anytime using `VITE_DATA_SOURCE=mock|api` or the footer mode switcher without deleting or overwriting local mock data.
 
 ---
 
@@ -302,18 +302,19 @@ The `backend/` directory contains a standalone **Spring Boot 3.3.4** (Java 21) R
 | Controller | Base Path | Verified Endpoints | Access |
 |---|---|---|---|
 | `HealthController` | `/api` | `GET /health` | Public |
-| `AuthController` | `/api/auth` | `POST /register`, `POST /login`, `GET /me` | Public (`register`, `login`), Authenticated (`me`) |
-| `ProductController` | `/api` | `GET /products`, `GET /products/all`, `GET /products/{id}`, `GET /products/{id}/image`, `GET /products/search`, `GET /products/deals`, `GET /products/featured`, `GET /products/brands`, `POST /products`, `POST /products/json`, `PUT /products/{id}`, `PUT /products/{id}/json`, `DELETE /products/{id}` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `DELETE`) |
-| `CategoryController` | `/api/categories` | `GET /`, `GET /{id}`, `GET /slug/{slug}`, `POST /`, `PUT /{id}`, `DELETE /{id}` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `DELETE`) |
-| `CartController` | `/api/cart` | `GET /`, `POST /items`, `PUT /items/{itemId}`, `DELETE /items/{itemId}`, `DELETE /` | Authenticated |
-| `OrderController` | `/api/orders` | `POST /checkout`, `GET /`, `GET /my-orders`, `GET /{id}`, `GET /track/{orderNumber}`, `POST /{id}/cancel` | Authenticated |
-| `AddressController` | `/api/addresses` | `GET /`, `POST /`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/default` | Authenticated |
+| `AuthController` | `/api/auth` | `POST /register`, `POST /login`, `GET /me`, `PUT /profile`, `PUT /password` | Public (`register`, `login` rate-limited), Authenticated (`me`, `profile`, `password`) |
+| `ProductController` | `/api` | `GET /products`, `GET /products/all`, `GET /products/{id}`, `GET /products/slug/{slug}`, `GET /products/{id}/image`, `GET /products/search`, `GET /products/deals`, `GET /products/featured`, `GET /products/brands`, `POST /products`, `POST /products/json`, `PUT /products/{id}`, `PUT /products/{id}/json`, `PATCH /products/{id}/stock`, `DELETE /products/{id}` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `PATCH`, `DELETE`) |
+| `CategoryController` | `/api/categories` | `GET /`, `GET /{id}`, `GET /slug/{slug}`, `POST /`, `PUT /{id}`, `DELETE /{id}?reassignToId=...` | Public (`GET`), `ROLE_ADMIN` (`POST`, `PUT`, `DELETE`) |
+| `CartController` | `/api/cart` | `GET /?couponCode=...`, `POST /items`, `PUT /items/{itemId}`, `DELETE /items/{itemId}`, `DELETE /` | Authenticated (variant-aware, aggregated stock validation) |
+| `OrderController` | `/api/orders` | `POST /checkout`, `GET /`, `GET /my-orders`, `GET /{id}`, `GET /track/{orderNumber}`, `POST /{id}/cancel` | Authenticated (authoritative pricing, pessimistic locks, honest `paymentStatus`) |
+| `AddressController` | `/api/addresses` | `GET /`, `POST /`, `PUT /{id}`, `DELETE /{id}`, `PUT /{id}/default` | Authenticated (owner-isolated) |
 | `WishlistController` | `/api/wishlist` | `GET /`, `POST /{productId}`, `DELETE /{productId}`, `GET /check/{productId}` | Authenticated |
-| `AdminController` | `/api/admin` | `GET /dashboard`, `GET /orders`, `PUT /orders/{id}/status` | `ROLE_ADMIN` |
+| `AdminController` | `/api/admin` | `GET /dashboard?startDate=...&endDate=...`, `GET /orders`, `PUT /orders/{id}/status`, `GET /low-stock`, `GET /users`, `PUT /users/{id}/status` | `ROLE_ADMIN` |
 
-- **Security (`SecurityConfig.java`)**: Stateless sessions, `BCryptPasswordEncoder`, `JwtAuthenticationFilter`, `JwtAuthEntryPoint`, and CORS configuration via `shopora.cors.allowed-origins`.
-- **Validation & Exceptions**: Jakarta Bean Validation on DTOs and centralized handling in `GlobalExceptionHandler`.
-- **Frontend Integration Status**: Not yet connected; the frontend uses `DATA_SOURCE = 'mock'`.
+- **Security (`SecurityConfig.java`, `AuthRateLimitFilter.java`)**: Stateless JWT sessions, `BCryptPasswordEncoder`, `JwtAuthenticationFilter` (rejects disabled accounts), `AuthRateLimitFilter` (30 req/60s per IP on `/api/auth/login` and `/api/auth/register`), `JwtAuthEntryPoint`, and CORS configured via `shopora.cors.allowed-origins`.
+- **Pricing & Checkout Reliability (`PricingRules.java`, `OrderService.java`)**: Authoritative server-side delivery fee (`₹0` ≥ ₹499, `₹49` standard, `₹99` express) and coupons (`SHOPORA10`, `SAVE500`), pessimistic write locks (`findByIdForUpdate`) sorted by product ID to prevent overselling, collision-checked order numbers, historical `OrderItem` snapshot preservation on product deletion, status transition enforcement, and automatic stock restore on cancellation. Simulated/mock payments are recorded as `MOCK_DEMO` (COD as `PENDING`), never `PAID`.
+- **Seeding (`DataInitializer.java`)**: Profile-gated to `@Profile({"local", "dev", "test"})` and `shopora.seed.enabled=true` (disabled by default in production); idempotent per natural key (`email`, `slug`, `orderNumber`).
+- **Frontend Integration Status**: Connected via `src/services/api/*` and `StoreContext.jsx` when `VITE_DATA_SOURCE=api` (or footer Data Mode toggle).
 
 ---
 
@@ -364,12 +365,33 @@ cd backend
 mvn spring-boot:run
 ```
 
+### Running Frontend & Backend Simultaneously (API Mode)
+
+1. Start MySQL and copy `backend/src/main/resources/application-local.properties.example` to `backend/src/main/resources/application-local.properties` with your local credentials (`shopora.seed.enabled=true`).
+2. Terminal 1 (Backend on `http://localhost:8080`):
+   ```bash
+   cd backend
+   mvn spring-boot:run
+   ```
+3. Terminal 2 (Frontend on `http://localhost:5173`):
+   Create `.env.local` from `.env.example` with `VITE_DATA_SOURCE=api` and `VITE_API_BASE_URL=http://localhost:8080/api`, then run:
+   ```bash
+   npm run dev
+   ```
+4. Switch between **Mock Mode** and **API Mode** anytime using the footer **Data: Mock Mode / API Mode** button or `VITE_DATA_SOURCE`. API mode uses separate `shopora_api_token` / `shopora_api_user` keys and never overwrites local mock data.
+
 ---
 
 ## 13. Environment Variables
 
-### Frontend
-No `.env` file is required in mock-data mode (`DATA_SOURCE = 'mock'`). Any local `.env` or `.env.*` files you add later are ignored by `.gitignore` (except `.env.example`).
+### Frontend (`.env.example` → `.env.local`)
+
+| Variable | Purpose | Default | Example |
+|---|---|---|---|
+| `VITE_DATA_SOURCE` | Active data source (`mock` or `api`) | `mock` | `api` |
+| `VITE_API_BASE_URL` | Spring Boot REST API base URL | `http://localhost:8080/api` | `http://localhost:8080/api` |
+
+Local `.env` and `.env.*` files are ignored by `.gitignore` (except `.env.example`). Never place secrets or database credentials in `VITE_*` variables.
 
 ### Backend (`backend/src/main/resources/application.properties`)
 
@@ -459,7 +481,7 @@ Verified in `src/App.jsx`:
 
 - **GitHub (`main` branch)**: `https://github.com/Mohammad-Asfin/Shopora.git`
   - Normal workflow: `git add ...` → `git commit -m "..."` → `git push origin main`.
-- **Vercel (`https://shopora-eosin.vercel.app/`)**:
+- **Vercel (`https://shopora-rouge.vercel.app/`)**:
   - Root directory: repository root (`.`)
   - Build command: `npm run build`
   - Output directory: `dist`
@@ -517,5 +539,5 @@ No `LICENSE` file is currently specified in this repository.
 
 ## 24. Project Links
 
-- **Live Application**: https://shopora-eosin.vercel.app/
+- **Live Application**: https://shopora-rouge.vercel.app/
 - **GitHub Repository**: https://github.com/Mohammad-Asfin/Shopora.git

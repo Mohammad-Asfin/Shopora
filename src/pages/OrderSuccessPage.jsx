@@ -107,6 +107,8 @@ export default function OrderSuccessPage() {
                   >
                     {order.paymentStatus === 'mock_confirmed'
                       ? 'Mock Payment Confirmed'
+                      : order.paymentStatus === 'mock_demo'
+                      ? 'Simulated / Mock (Unverified)'
                       : 'Payment Pending'}
                   </span>
                 </div>

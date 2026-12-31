@@ -60,9 +60,11 @@ public class CategoryController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    @Operation(summary = "Delete category (Admin only)")
-    public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable Long id) {
-        categoryService.deleteCategory(id);
+    @Operation(summary = "Delete category (Admin only; pass reassignToId if category has products)")
+    public ResponseEntity<ApiResponse<Void>> deleteCategory(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long reassignToId) {
+        categoryService.deleteCategory(id, reassignToId);
         return ResponseEntity.ok(ApiResponse.success("Category deleted successfully", null));
     }
 }

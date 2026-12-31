@@ -81,7 +81,7 @@ export default function CheckoutPage() {
     Boolean(selectedPay) &&
     agreedToTerms;
 
-  function handlePlaceOrder() {
+  async function handlePlaceOrder() {
     if (submittingRef.current) return;
     const errors = {};
     if (!selectedAddr) {
@@ -122,8 +122,9 @@ export default function CheckoutPage() {
 
     const paymentStatus = selectedPay.id === 'cod' ? 'pending' : 'mock_confirmed';
 
-    const result = placeMockOrder(
+    const result = await placeMockOrder(
       {
+        addressId: selectedAddr?.apiId ?? undefined,
         subtotal: totals.subtotal,
         discount: totals.couponDiscount,
         delivery: totals.deliveryFee,

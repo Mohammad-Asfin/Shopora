@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useStore } from '../../context/StoreContext';
 
 /**
  * Shared site footer matching the Step 2 homepage design.
  */
 export default function Footer() {
+  const { dataSource, switchDataSource } = useStore();
   return (
     <footer className="border-t border-gray-200 dark:border-slate-800 pt-6 pb-4" aria-label="Site footer">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -37,9 +39,19 @@ export default function Footer() {
           ))}
         </nav>
 
-        {/* Copyright */}
-        <div className="text-[10px] text-gray-400 sm:text-right whitespace-nowrap">
-          &copy; {new Date().getFullYear()} Shopora. All rights reserved.
+        {/* Data mode badge + Copyright */}
+        <div className="flex flex-col sm:items-end gap-1 whitespace-nowrap">
+          <button
+            type="button"
+            onClick={() => switchDataSource(dataSource === 'api' ? 'mock' : 'api')}
+            title="Switch data source without losing local mock data"
+            className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+          >
+            Data: {dataSource === 'api' ? 'API Mode' : 'Mock Mode'}
+          </button>
+          <div className="text-[10px] text-gray-400 sm:text-right">
+            &copy; {new Date().getFullYear()} Shopora. All rights reserved.
+          </div>
         </div>
       </div>
     </footer>

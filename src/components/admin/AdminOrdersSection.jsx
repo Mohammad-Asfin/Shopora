@@ -66,8 +66,8 @@ export default function AdminOrdersSection({ filteredOrders }) {
     [selectedOrder, filteredOrders]
   );
 
-  const handleStatusChange = (orderId, nextStatus) => {
-    const res = updateOrderStatus(orderId, nextStatus, statusNote.trim());
+  const handleStatusChange = async (orderId, nextStatus) => {
+    const res = await updateOrderStatus(orderId, nextStatus, statusNote.trim());
     if (!res.ok) {
       setNotice({ type: 'error', text: res.error });
       return;
@@ -79,9 +79,9 @@ export default function AdminOrdersSection({ filteredOrders }) {
     });
   };
 
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
     if (!cancelTarget) return;
-    const res = updateOrderStatus(cancelTarget.id, 'Cancelled', 'Cancelled by Admin');
+    const res = await updateOrderStatus(cancelTarget.id, 'Cancelled', 'Cancelled by Admin');
     if (!res.ok) {
       setNotice({ type: 'error', text: res.error });
     } else {

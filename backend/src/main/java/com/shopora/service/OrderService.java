@@ -17,7 +17,10 @@ import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class OrderService {
@@ -41,6 +44,10 @@ public class OrderService {
 
     @Transactional
     public OrderResponse checkout(Long userId, CheckoutRequest request) {
+        if (request.getPaymentMethod() == null || request.getPaymentMethod().trim().isEmpty()) {
+            throw new BadRequestException("Payment method is required");
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
@@ -49,94 +56,116 @@ public class OrderService {
             throw new BadRequestException("Cannot checkout with an empty cart");
         }
 
-        // Determine Shipping Address string
+        // Determine Shipping Address string (never silently ignore invalid/foreign addressId)
         String shippingAddressStr = request.getShippingAddress();
         if (request.getAddressId() != null) {
             Address address = addressRepository.findByIdAndUserId(request.getAddressId(), userId)
-                    .orElse(null);
-            if (address != null) {
-                shippingAddressStr = String.format("%s (%s), %s, %s, %s - %s. Phone: %s",
-                        address.getRecipientName(),
-                        address.getAddressType(),
-                        address.getStreetAddress(),
-                        address.getCity(),
-                        address.getState(),
-                        address.getPostalCode(),
-                        address.getPhone());
-            }
+                    .orElseThrow(() -> new ResourceNotFoundException("Shipping address not found with id: " + request.getAddressId()));
+            shippingAddressStr = String.format("%s (%s), %s, %s, %s - %s. Phone: %s",
+                    address.getRecipientName(),
+                    address.getAddressType(),
+                    address.getStreetAddress(),
+                    address.getCity(),
+                    address.getState(),
+                    address.getPostalCode(),
+                    address.getPhone());
         }
 
         if (shippingAddressStr == null || shippingAddressStr.trim().isEmpty()) {
             throw new BadRequestException("Shipping address is required");
         }
 
-        // Validate stock and calculate totals
-        BigDecimal subtotal = BigDecimal.ZERO;
-        BigDecimal totalOriginalPrice = BigDecimal.ZERO;
-
+        // Aggregate requested quantities per productId sorted ascending to lock deterministically
+        Map<Long, Integer> qtyByProduct = new TreeMap<>();
         for (CartItem item : cartItems) {
-            Product product = item.getProduct();
-            if (product.getStockQuantity() < item.getQuantity()) {
-                throw new BadRequestException("Insufficient stock for product '" + product.getName() +
-                        "'. Available: " + product.getStockQuantity() + ", Requested: " + item.getQuantity());
+            if (item.getQuantity() <= 0) {
+                throw new BadRequestException("Invalid cart quantity for product: " + item.getProduct().getName());
             }
-            BigDecimal itemPrice = product.getPrice();
-            BigDecimal origPrice = product.getOriginalPrice() != null ? product.getOriginalPrice() : itemPrice;
-
-            subtotal = subtotal.add(itemPrice.multiply(BigDecimal.valueOf(item.getQuantity())));
-            totalOriginalPrice = totalOriginalPrice.add(origPrice.multiply(BigDecimal.valueOf(item.getQuantity())));
+            Long pid = item.getProduct().getId();
+            qtyByProduct.merge(pid, item.getQuantity(), Integer::sum);
         }
 
-        BigDecimal discount = totalOriginalPrice.compareTo(subtotal) > 0 ?
-                totalOriginalPrice.subtract(subtotal) : BigDecimal.ZERO;
-
-        // Delivery fee calculation
-        BigDecimal deliveryFee = BigDecimal.ZERO;
-        if ("Express Delivery".equalsIgnoreCase(request.getDeliveryMethod())) {
-            deliveryFee = BigDecimal.valueOf(99);
-        } else if (subtotal.compareTo(BigDecimal.valueOf(499)) < 0) {
-            deliveryFee = BigDecimal.valueOf(99);
+        // Acquire pessimistic write locks on all involved products in consistent ID order
+        Map<Long, Product> lockedProducts = new HashMap<>();
+        for (Map.Entry<Long, Integer> entry : qtyByProduct.entrySet()) {
+            Long productId = entry.getKey();
+            int requiredQty = entry.getValue();
+            Product product = productRepository.findByIdForUpdate(productId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + productId));
+            if (!product.isProductAvailable() || product.getStockQuantity() <= 0) {
+                throw new BadRequestException("Product '" + product.getName() + "' is currently unavailable or out of stock");
+            }
+            if (product.getStockQuantity() < requiredQty) {
+                throw new BadRequestException("Insufficient stock for product '" + product.getName() +
+                        "'. Available: " + product.getStockQuantity() + ", Requested: " + requiredQty);
+            }
+            lockedProducts.put(productId, product);
         }
 
-        BigDecimal totalAmount = subtotal.add(deliveryFee);
+        // Authoritative backend pricing calculation
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (CartItem item : cartItems) {
+            Product product = lockedProducts.get(item.getProduct().getId());
+            subtotal = subtotal.add(product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+        }
 
-        // Generate human-friendly Order ID e.g. #SHO102938
-        String orderNumber = "#SHO" + (100000 + RANDOM.nextInt(900000));
+        BigDecimal couponDiscount = PricingRules.calculateCouponDiscount(request.getCouponCode(), subtotal);
+        String deliveryMethod = (request.getDeliveryMethod() != null && !request.getDeliveryMethod().isBlank())
+                ? request.getDeliveryMethod().trim()
+                : "Standard Delivery";
+        BigDecimal deliveryFee = PricingRules.calculateDeliveryFee(subtotal, deliveryMethod);
+        BigDecimal totalAmount = PricingRules.calculateTotal(subtotal, couponDiscount, deliveryFee);
 
-        // Create Order
+        // Never mark unverified mock/UPI/card orders as PAID without a real payment gateway
+        String paymentMethod = request.getPaymentMethod().trim();
+        String lowerPay = paymentMethod.toLowerCase();
+        String paymentStatus = (lowerPay.contains("cod") || lowerPay.contains("cash"))
+                ? "PENDING"
+                : "MOCK_DEMO";
+
+        // Generate collision-checked Order ID e.g. #SHO102938
+        String orderNumber = generateUniqueOrderNumber();
+
         Order order = Order.builder()
                 .orderNumber(orderNumber)
                 .user(user)
-                .shippingAddress(shippingAddressStr)
-                .deliveryMethod(request.getDeliveryMethod() != null ? request.getDeliveryMethod() : "Standard Delivery")
-                .paymentMethod(request.getPaymentMethod())
-                .paymentStatus(request.getPaymentMethod().contains("MOCK") ? "PAID" : "PENDING")
+                .shippingAddress(shippingAddressStr.trim())
+                .deliveryMethod(deliveryMethod)
+                .paymentMethod(paymentMethod)
+                .paymentStatus(paymentStatus)
                 .orderStatus(OrderStatus.CONFIRMED)
                 .subtotal(subtotal)
-                .discount(discount)
+                .discount(couponDiscount)
                 .deliveryFee(deliveryFee)
                 .totalAmount(totalAmount)
                 .orderDate(LocalDateTime.now())
-                .estimatedDeliveryDate(LocalDateTime.now().plusDays(4))
+                .estimatedDeliveryDate(LocalDateTime.now().plusDays(deliveryMethod.toLowerCase().contains("express") ? 2 : 4))
                 .items(new ArrayList<>())
                 .build();
 
-        // Deduct inventory and create OrderItems
-        for (CartItem item : cartItems) {
-            Product product = item.getProduct();
-            int remainingStock = product.getStockQuantity() - item.getQuantity();
+        // Deduct locked inventory once per product and create immutable OrderItem snapshots
+        for (Map.Entry<Long, Integer> entry : qtyByProduct.entrySet()) {
+            Product product = lockedProducts.get(entry.getKey());
+            int remainingStock = product.getStockQuantity() - entry.getValue();
             product.setStockQuantity(remainingStock);
             product.setProductAvailable(remainingStock > 0);
             productRepository.save(product);
+        }
 
+        for (CartItem item : cartItems) {
+            Product product = lockedProducts.get(item.getProduct().getId());
             String imgUrl = product.getImageUrl();
             if (product.getImageData() != null && product.getImageData().length > 0) {
                 imgUrl = "/api/product/" + product.getId() + "/image";
             }
 
             String variant = "";
-            if (item.getSelectedColor() != null) variant += item.getSelectedColor() + " ";
-            if (item.getSelectedStorage() != null) variant += item.getSelectedStorage();
+            if (item.getSelectedColor() != null && !item.getSelectedColor().isBlank()) {
+                variant += item.getSelectedColor().trim() + " ";
+            }
+            if (item.getSelectedStorage() != null && !item.getSelectedStorage().isBlank()) {
+                variant += item.getSelectedStorage().trim();
+            }
 
             OrderItem orderItem = OrderItem.builder()
                     .order(order)
@@ -154,10 +183,20 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // Clear cart after checkout
+        // Clear cart only after order persistence succeeds
         cartItemRepository.deleteByUserId(userId);
 
         return mapToResponse(savedOrder);
+    }
+
+    private String generateUniqueOrderNumber() {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            String candidate = "#SHO" + (100000 + RANDOM.nextInt(900000));
+            if (!orderRepository.existsByOrderNumber(candidate)) {
+                return candidate;
+            }
+        }
+        return "#SHO" + (System.currentTimeMillis() % 100000000L);
     }
 
     @Transactional(readOnly = true)
@@ -216,7 +255,24 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
 
+        OrderStatus current = order.getOrderStatus();
+        if (current == newStatus) {
+            return mapToResponse(order);
+        }
+        if (current == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Cannot change status of a cancelled order");
+        }
+        if (current == OrderStatus.DELIVERED) {
+            throw new BadRequestException("Cannot change status of a delivered order");
+        }
+        if (newStatus != OrderStatus.CANCELLED && newStatus.ordinal() < current.ordinal()) {
+            throw new BadRequestException("Invalid status transition from " + current + " to " + newStatus);
+        }
+
         order.setOrderStatus(newStatus);
+        if (newStatus == OrderStatus.CANCELLED) {
+            restoreOrderStock(order);
+        }
         Order updated = orderRepository.save(order);
         return mapToResponse(updated);
     }
@@ -231,19 +287,22 @@ public class OrderService {
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
+        restoreOrderStock(order);
 
-        // Restore stock
+        Order saved = orderRepository.save(order);
+        return mapToResponse(saved);
+    }
+
+    private void restoreOrderStock(Order order) {
         for (OrderItem item : order.getItems()) {
             if (item.getProduct() != null) {
-                Product product = item.getProduct();
+                Product product = productRepository.findByIdForUpdate(item.getProduct().getId())
+                        .orElse(item.getProduct());
                 product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
                 product.setProductAvailable(true);
                 productRepository.save(product);
             }
         }
-
-        Order saved = orderRepository.save(order);
-        return mapToResponse(saved);
     }
 
     public OrderResponse mapToResponse(Order order) {

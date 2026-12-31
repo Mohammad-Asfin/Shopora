@@ -79,7 +79,7 @@ export default function AdminCategoriesSection() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setFormError('');
     const payload = {
@@ -91,8 +91,8 @@ export default function AdminCategoriesSection() {
     };
 
     const res = editingCat
-      ? updateCategory(editingCat.id, payload)
-      : addCategory(payload);
+      ? await updateCategory(editingCat.id, payload)
+      : await addCategory(payload);
 
     if (!res.ok) {
       setFormError(res.error);
@@ -108,14 +108,16 @@ export default function AdminCategoriesSection() {
     });
   };
 
-  const handleToggleStatus = (cat) => {
+  const handleToggleStatus = async (cat) => {
     const nextStatus = (cat.status || 'active') === 'active' ? 'inactive' : 'active';
-    const res = updateCategory(cat.id, { status: nextStatus });
+    const res = await updateCategory(cat.id, { status: nextStatus });
     if (res.ok) {
       setNotice({
         type: 'success',
         text: `Category "${cat.name}" is now ${nextStatus}.`,
       });
+    } else {
+      setNotice({ type: 'error', text: res.error });
     }
   };
 
@@ -125,9 +127,9 @@ export default function AdminCategoriesSection() {
     setReassignSlug(other?.slug || '');
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    const res = deleteCategory(deleteTarget.id, {
+    const res = await deleteCategory(deleteTarget.id, {
       reassignToSlug: deleteTarget.liveCount > 0 ? reassignSlug : undefined,
     });
     if (!res.ok) {

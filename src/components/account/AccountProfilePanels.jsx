@@ -28,7 +28,7 @@ export function ProfileEditCard({ user, onCancel, onSaved }) {
     setPhone(user?.phone || '');
   }, [user?.name, user?.phone]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSaved(false);
@@ -44,7 +44,7 @@ export function ProfileEditCard({ user, onCancel, onSaved }) {
       return;
     }
 
-    const res = updateProfile({ name: trimmedName, phone: trimmedPhone });
+    const res = await updateProfile({ name: trimmedName, phone: trimmedPhone });
     if (!res.ok) {
       setError(res.error || 'Could not update profile.');
       return;

@@ -45,8 +45,8 @@ export default function AdminUsersSection() {
     });
   }, [enrichedUsers, query, roleFilter]);
 
-  const handleToggleStatus = (u) => {
-    const res = toggleUserStatus(u.id);
+  const handleToggleStatus = async (u) => {
+    const res = await toggleUserStatus(u.id);
     if (!res.ok) {
       setNotice({ type: 'error', text: res.error });
       return;

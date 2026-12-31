@@ -94,7 +94,7 @@ export default function AddressBookPage() {
     }
   }
 
-  function handleSaveAddress(e) {
+  async function handleSaveAddress(e) {
     e.preventDefault();
     const validation = validateAddressForm(form);
     if (Object.keys(validation).length > 0) {
@@ -114,18 +114,18 @@ export default function AddressBookPage() {
     };
 
     if (editingId) {
-      updateAddress(editingId, payload);
+      await updateAddress(editingId, payload);
       setStatusMessage(`Updated ${payload.label} address.`);
     } else {
-      addAddress(payload);
+      await addAddress(payload);
       setStatusMessage(`Added new ${payload.label} address.`);
     }
 
     closeForm();
   }
 
-  function handleConfirmDelete(addr) {
-    deleteAddress(addr.id);
+  async function handleConfirmDelete(addr) {
+    await deleteAddress(addr.id);
     setConfirmDeleteId(null);
     if (editingId === addr.id) {
       closeForm();
@@ -133,8 +133,8 @@ export default function AddressBookPage() {
     setStatusMessage(`Deleted ${addr.label || 'saved'} address.`);
   }
 
-  function handleSetDefault(addr) {
-    setDefaultAddress(addr.id);
+  async function handleSetDefault(addr) {
+    await setDefaultAddress(addr.id);
     setStatusMessage(`${addr.label || 'Address'} set as default shipping address.`);
   }
 

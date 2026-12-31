@@ -21,6 +21,9 @@ public class Product {
     @Column(nullable = false, length = 200)
     private String name;
 
+    @Column(length = 220)
+    private String slug;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
@@ -55,6 +58,9 @@ public class Product {
 
     @Column(nullable = false)
     private int stockQuantity;
+
+    @Column(name = "low_stock_alert")
+    private Integer lowStockAlert = 5;
 
     @Column(length = 255)
     private String imageName;
@@ -121,7 +127,15 @@ public class Product {
         if (this.releaseDate == null) {
             this.releaseDate = new Date();
         }
-        this.productAvailable = this.stockQuantity > 0;
+        if (this.lowStockAlert == null) {
+            this.lowStockAlert = 5;
+        }
+        if (this.slug == null || this.slug.isBlank()) {
+            this.slug = toSlug(this.name);
+        }
+        if (this.stockQuantity <= 0) {
+            this.productAvailable = false;
+        }
         if (this.category != null && this.categoryName == null) {
             this.categoryName = this.category.getName();
         }
@@ -129,10 +143,23 @@ public class Product {
 
     @PreUpdate
     protected void onUpdate() {
-        this.productAvailable = this.stockQuantity > 0;
+        if (this.slug == null || this.slug.isBlank()) {
+            this.slug = toSlug(this.name);
+        }
+        if (this.lowStockAlert == null) {
+            this.lowStockAlert = 5;
+        }
+        if (this.stockQuantity <= 0) {
+            this.productAvailable = false;
+        }
         if (this.category != null) {
             this.categoryName = this.category.getName();
         }
+    }
+
+    private static String toSlug(String value) {
+        if (value == null) return null;
+        return value.toLowerCase().trim().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
     }
 
     public Long getId() { return id; }
@@ -140,6 +167,12 @@ public class Product {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+
+    public Integer getLowStockAlert() { return lowStockAlert != null ? lowStockAlert : 5; }
+    public void setLowStockAlert(Integer lowStockAlert) { this.lowStockAlert = lowStockAlert != null ? lowStockAlert : 5; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

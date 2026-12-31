@@ -27,15 +27,23 @@ public class Category {
     @Column(length = 500)
     private String imageUrl;
 
+    @Column(nullable = false)
+    private Boolean active = true;
+
     public Category() {}
 
     public Category(Long id, String name, String slug, String description, String icon, String imageUrl) {
+        this(id, name, slug, description, icon, imageUrl, true);
+    }
+
+    public Category(Long id, String name, String slug, String description, String icon, String imageUrl, Boolean active) {
         this.id = id;
         this.name = name;
         this.slug = slug;
         this.description = description;
         this.icon = icon;
         this.imageUrl = imageUrl;
+        this.active = active != null ? active : true;
     }
 
     public Long getId() { return id; }
@@ -56,6 +64,10 @@ public class Category {
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 
+    public boolean isActive() { return active == null || active; }
+    public Boolean getActive() { return active; }
+    public void setActive(Boolean active) { this.active = active != null ? active : true; }
+
     public static Builder builder() { return new Builder(); }
 
     public static class Builder {
@@ -65,6 +77,7 @@ public class Category {
         private String description;
         private String icon;
         private String imageUrl;
+        private Boolean active = true;
 
         public Builder id(Long id) { this.id = id; return this; }
         public Builder name(String name) { this.name = name; return this; }
@@ -72,9 +85,10 @@ public class Category {
         public Builder description(String description) { this.description = description; return this; }
         public Builder icon(String icon) { this.icon = icon; return this; }
         public Builder imageUrl(String imageUrl) { this.imageUrl = imageUrl; return this; }
+        public Builder active(Boolean active) { this.active = active; return this; }
 
         public Category build() {
-            return new Category(id, name, slug, description, icon, imageUrl);
+            return new Category(id, name, slug, description, icon, imageUrl, active);
         }
     }
 }

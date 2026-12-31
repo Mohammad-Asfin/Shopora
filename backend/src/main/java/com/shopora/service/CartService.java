@@ -32,13 +32,15 @@ public class CartService {
     @Autowired
     private UserRepository userRepository;
 
-    @Autowired
-    private ProductService productService;
-
     @Transactional(readOnly = true)
     public CartResponse getCart(Long userId) {
+        return getCart(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartResponse getCart(Long userId, String couponCode) {
         List<CartItem> items = cartItemRepository.findByUserIdOrderByCreatedAtDesc(userId);
-        return buildCartResponse(items);
+        return buildCartResponse(items, couponCode);
     }
 
     @Transactional
@@ -49,34 +51,37 @@ public class CartService {
         Product product = productRepository.findById(request.getProductId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.getProductId()));
 
-        if (product.getStockQuantity() <= 0) {
-            throw new BadRequestException("Product is out of stock");
+        if (!product.isProductAvailable() || product.getStockQuantity() <= 0) {
+            throw new BadRequestException("Product is currently unavailable or out of stock");
         }
 
-        Optional<CartItem> existingItem = cartItemRepository.findByUserIdAndProductId(userId, product.getId());
+        int addQty = request.getQuantity() > 0 ? request.getQuantity() : 1;
+        String color = normalizeVariant(request.getSelectedColor());
+        String storage = normalizeVariant(request.getSelectedStorage());
 
-        if (existingItem.isPresent()) {
-            CartItem item = existingItem.get();
-            int newQuantity = item.getQuantity() + (request.getQuantity() > 0 ? request.getQuantity() : 1);
-            if (newQuantity > product.getStockQuantity()) {
-                newQuantity = product.getStockQuantity();
-            }
-            item.setQuantity(newQuantity);
-            if (request.getSelectedColor() != null) item.setSelectedColor(request.getSelectedColor());
-            if (request.getSelectedStorage() != null) item.setSelectedStorage(request.getSelectedStorage());
+        List<CartItem> sameProductItems = cartItemRepository.findByUserIdAndProductIdOrderByCreatedAtDesc(userId, product.getId());
+        int currentTotalForProduct = sameProductItems.stream().mapToInt(CartItem::getQuantity).sum();
+        int remainingAllowed = product.getStockQuantity() - currentTotalForProduct;
+        if (remainingAllowed <= 0) {
+            throw new BadRequestException("Maximum available stock (" + product.getStockQuantity() + ") is already in your cart");
+        }
+        int effectiveAdd = Math.min(addQty, remainingAllowed);
+
+        Optional<CartItem> existingVariant = cartItemRepository.findByUserIdAndProductVariant(
+                userId, product.getId(), color, storage
+        );
+
+        if (existingVariant.isPresent()) {
+            CartItem item = existingVariant.get();
+            item.setQuantity(item.getQuantity() + effectiveAdd);
             cartItemRepository.save(item);
         } else {
-            int qty = request.getQuantity() > 0 ? request.getQuantity() : 1;
-            if (qty > product.getStockQuantity()) {
-                qty = product.getStockQuantity();
-            }
-
             CartItem newItem = CartItem.builder()
                     .user(user)
                     .product(product)
-                    .quantity(qty)
-                    .selectedColor(request.getSelectedColor())
-                    .selectedStorage(request.getSelectedStorage())
+                    .quantity(effectiveAdd)
+                    .selectedColor(color)
+                    .selectedStorage(storage)
                     .build();
             cartItemRepository.save(newItem);
         }
@@ -96,8 +101,18 @@ public class CartService {
         if (quantity <= 0) {
             cartItemRepository.delete(item);
         } else {
-            if (quantity > item.getProduct().getStockQuantity()) {
-                throw new BadRequestException("Requested quantity exceeds available stock (" + item.getProduct().getStockQuantity() + ")");
+            Product product = item.getProduct();
+            if (!product.isProductAvailable() || product.getStockQuantity() <= 0) {
+                throw new BadRequestException("Product is currently unavailable or out of stock");
+            }
+            List<CartItem> sameProductItems = cartItemRepository.findByUserIdAndProductIdOrderByCreatedAtDesc(userId, product.getId());
+            int otherVariantsQty = sameProductItems.stream()
+                    .filter(ci -> !ci.getId().equals(item.getId()))
+                    .mapToInt(CartItem::getQuantity)
+                    .sum();
+            if (quantity + otherVariantsQty > product.getStockQuantity()) {
+                int maxForRow = Math.max(0, product.getStockQuantity() - otherVariantsQty);
+                throw new BadRequestException("Requested quantity exceeds available stock (" + maxForRow + " available for this variant)");
             }
             item.setQuantity(quantity);
             cartItemRepository.save(item);
@@ -124,7 +139,13 @@ public class CartService {
         cartItemRepository.deleteByUserId(userId);
     }
 
-    private CartResponse buildCartResponse(List<CartItem> items) {
+    private String normalizeVariant(String val) {
+        if (val == null) return null;
+        String trimmed = val.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private CartResponse buildCartResponse(List<CartItem> items, String couponCode) {
         List<CartItemResponse> itemResponses = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal totalOriginalPrice = BigDecimal.ZERO;
@@ -165,22 +186,21 @@ public class CartService {
                     .build());
         }
 
-        BigDecimal discount = totalOriginalPrice.compareTo(subtotal) > 0 ?
+        BigDecimal productSavings = totalOriginalPrice.compareTo(subtotal) > 0 ?
                 totalOriginalPrice.subtract(subtotal) : BigDecimal.ZERO;
 
-        // Delivery fee: Free for orders >= ₹499 or empty cart, else ₹99
-        BigDecimal deliveryFee = BigDecimal.ZERO;
-        if (subtotal.compareTo(BigDecimal.ZERO) > 0 && subtotal.compareTo(BigDecimal.valueOf(499)) < 0) {
-            deliveryFee = BigDecimal.valueOf(99);
-        }
-
-        BigDecimal totalAmount = subtotal.add(deliveryFee);
+        BigDecimal couponDiscount = PricingRules.calculateCouponDiscount(couponCode, subtotal);
+        String appliedCoupon = couponDiscount.compareTo(BigDecimal.ZERO) > 0 ? couponCode.trim().toUpperCase() : null;
+        BigDecimal deliveryFee = PricingRules.calculateDeliveryFee(subtotal, "Standard Delivery");
+        BigDecimal totalAmount = PricingRules.calculateTotal(subtotal, couponDiscount, deliveryFee);
 
         return CartResponse.builder()
                 .items(itemResponses)
                 .totalItems(totalItems)
                 .subtotal(subtotal)
-                .discount(discount)
+                .discount(productSavings)
+                .couponDiscount(couponDiscount)
+                .appliedCoupon(appliedCoupon)
                 .deliveryFee(deliveryFee)
                 .totalAmount(totalAmount)
                 .build();

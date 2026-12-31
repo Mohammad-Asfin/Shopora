@@ -35,6 +35,50 @@ function RouteLoadingFallback() {
   );
 }
 
+function ApiStatusBanner() {
+  const { isApiMode, apiStatus, apiError, clearApiError, retryApiConnection, switchDataSource } = useStore();
+  if (!isApiMode || (!apiError && apiStatus !== 'offline')) return null;
+
+  return (
+    <div
+      role="alert"
+      className="bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-100"
+    >
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong className="font-semibold">Backend API mode:</strong>{' '}
+          {apiError || 'Unable to connect to the Spring Boot server. Mock data remains preserved.'}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={retryApiConnection}
+            className="px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-100 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => switchDataSource('mock')}
+            className="px-2.5 py-1 rounded-md bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition"
+          >
+            Switch to Mock Mode
+          </button>
+          {apiStatus !== 'offline' && (
+            <button
+              type="button"
+              onClick={clearApiError}
+              className="px-2 py-1 text-amber-700 dark:text-amber-300 hover:underline"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Root application shell with accessible skip link and route-level code splitting.
  */
@@ -53,6 +97,7 @@ export default function App() {
       >
         Skip to main content
       </a>
+      <ApiStatusBanner />
       {!isAdminShell && <Navbar />}
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>

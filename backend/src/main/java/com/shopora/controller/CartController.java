@@ -23,8 +23,11 @@ public class CartController {
 
     @GetMapping
     @Operation(summary = "Get current authenticated user cart with calculated totals")
-    public ResponseEntity<ApiResponse<CartResponse>> getCart(@AuthenticationPrincipal UserPrincipal principal) {
-        CartResponse cart = cartService.getCart(principal.getId());
+    public ResponseEntity<ApiResponse<CartResponse>> getCart(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String couponCode
+    ) {
+        CartResponse cart = cartService.getCart(principal.getId(), couponCode);
         return ResponseEntity.ok(ApiResponse.success(cart));
     }
 

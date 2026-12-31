@@ -3,6 +3,8 @@ package com.shopora.controller;
 import com.shopora.dto.ApiResponse;
 import com.shopora.dto.AuthRequest;
 import com.shopora.dto.AuthResponse;
+import com.shopora.dto.PasswordChangeRequest;
+import com.shopora.dto.ProfileUpdateRequest;
 import com.shopora.dto.RegisterRequest;
 import com.shopora.dto.UserResponse;
 import com.shopora.security.UserPrincipal;
@@ -46,5 +48,23 @@ public class AuthController {
         }
         UserResponse user = authService.getCurrentUser(userPrincipal.getId());
         return ResponseEntity.ok(ApiResponse.success(user));
+    }
+
+    @PutMapping("/profile")
+    @Operation(summary = "Update current authenticated user profile")
+    public ResponseEntity<ApiResponse<UserResponse>> updateProfile(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @Valid @RequestBody ProfileUpdateRequest request) {
+        UserResponse updated = authService.updateProfile(userPrincipal.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", updated));
+    }
+
+    @PutMapping("/password")
+    @Operation(summary = "Change current authenticated user password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @Valid @RequestBody PasswordChangeRequest request) {
+        authService.changePassword(userPrincipal.getId(), request);
+        return ResponseEntity.ok(ApiResponse.success("Password updated successfully", null));
     }
 }
